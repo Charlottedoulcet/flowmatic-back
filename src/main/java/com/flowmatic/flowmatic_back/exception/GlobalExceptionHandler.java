@@ -70,21 +70,21 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(ExtractionFailedException.class)
   public ResponseEntity<Map<String, Object>> handleExtraction(ExtractionFailedException ex) {
-    log.warn("Upstream failure: {}", ex.getMessage(), ex.getCause());
+    log.warn("Upstream failure: {} ({})", ex.getMessage(), LogSafe.describe(ex.getCause()));
     return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
         .body(buildError(502, "Extraction Failed", ex.getMessage()));
   }
 
   @ExceptionHandler(CloudinaryUploadException.class)
   public ResponseEntity<Map<String, Object>> handleCloudinary(CloudinaryUploadException ex) {
-    log.warn("Upstream failure: {}", ex.getMessage(), ex.getCause());
+    log.warn("Upstream failure: {} ({})", ex.getMessage(), LogSafe.describe(ex.getCause()));
     return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
         .body(buildError(502, "Upload Failed", ex.getMessage()));
   }
 
   @ExceptionHandler(ImageSearchException.class)
   public ResponseEntity<Map<String, Object>> handleImageSearch(ImageSearchException ex) {
-    log.warn("Upstream failure: {}", ex.getMessage(), ex.getCause());
+    log.warn("Upstream failure: {} ({})", ex.getMessage(), LogSafe.describe(ex.getCause()));
     return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
         .body(buildError(502, "Image Search Failed", ex.getMessage()));
   }
@@ -130,7 +130,11 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(DataIntegrityViolationException.class)
   public ResponseEntity<Map<String, Object>> handleIntegrity(DataIntegrityViolationException ex) {
-    log.warn("Data integrity violation", ex);
+    Throwable root = ex.getMostSpecificCause();
+    String constraint = ex.getCause() instanceof org.hibernate.exception.ConstraintViolationException cve
+        ? cve.getConstraintName()
+        : null;
+    log.warn("Data integrity violation: cause={} constraint={}", root.getClass().getSimpleName(), constraint);
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(buildError(409, "Conflict", "Cette opération entre en conflit avec des données existantes."));
   }
@@ -150,6 +154,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
   public ResponseEntity<Map<String, Object>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
     return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+        .headers(ex.getHeaders())
         .body(buildError(405, "Method Not Allowed", "Méthode HTTP non autorisée."));
   }
 
@@ -159,10 +164,26 @@ public class GlobalExceptionHandler {
       // Spring MVC exceptions and ResponseStatusException keep their own status
       HttpStatusCode code = er.getStatusCode();
       String reason = code instanceof HttpStatus hs ? hs.getReasonPhrase() : "Error";
-      return ResponseEntity.status(code).body(buildError(code.value(), reason, reason));
+      return ResponseEntity.status(code).headers(er.getHeaders())
+          .body(buildError(code.value(), reason, frenchMessage(code.value())));
     }
     log.error("Unexpected error", ex);
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
         .body(buildError(500, "Internal Server Error", "Une erreur inattendue s'est produite."));
+  }
+
+  private static String frenchMessage(int status) {
+    return switch (status) {
+      case 401 -> "Authentification requise.";
+      case 403 -> "Accès refusé.";
+      case 404 -> "Ressource introuvable.";
+      case 405 -> "Méthode HTTP non autorisée.";
+      case 406 -> "Format de réponse non supporté.";
+      case 409 -> "Cette opération entre en conflit avec des données existantes.";
+      case 413 -> "Le fichier est trop volumineux (10 Mo maximum).";
+      case 415 -> "Type de contenu non supporté.";
+      case 429 -> "Trop de requêtes. Réessayez plus tard.";
+      default -> status >= 500 ? "Une erreur inattendue s'est produite." : "Requête invalide.";
+    };
   }
 }
