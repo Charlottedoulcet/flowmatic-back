@@ -206,4 +206,42 @@ class RateLimitFilterTest {
     assertThat(run(f, post("/api/auth/login", b, "2.2.2.2")).getStatus()).isEqualTo(200); // tracked now
     assertThat(run(f, post("/api/auth/login", b, "2.2.2.2")).getStatus()).isEqualTo(429);
   }
+
+  private MockHttpServletRequest get(String uri, String ip) {
+    MockHttpServletRequest r = new MockHttpServletRequest("GET", uri);
+    r.setRemoteAddr(ip);
+    return r;
+  }
+
+  @Test
+  void publicQuote_limitsGetsPerIp_with429AndRetryAfter() throws Exception {
+    RateLimitFilter f = RateLimitFilter.forPublicQuote(new RateLimiter(2, 60_000, System::currentTimeMillis), 60);
+
+    assertThat(run(f, get("/api/public/quotes/" + "a".repeat(43), "1.1.1.1")).getStatus()).isEqualTo(200);
+    // a different token from the same IP shares the bucket: guessing tokens is what we throttle
+    assertThat(run(f, get("/api/public/quotes/" + "b".repeat(43), "1.1.1.1")).getStatus()).isEqualTo(200);
+    MockHttpServletResponse blocked = run(f, get("/api/public/quotes/" + "c".repeat(43), "1.1.1.1"));
+
+    assertThat(blocked.getStatus()).isEqualTo(429);
+    assertThat(blocked.getHeader("Retry-After")).isEqualTo("60");
+    assertThat(blocked.getContentAsString(StandardCharsets.UTF_8)).contains("\"status\":429");
+    assertThat(run(f, get("/api/public/quotes/" + "a".repeat(43), "2.2.2.2")).getStatus()).isEqualTo(200);
+  }
+
+  @Test
+  void publicQuote_ignoresOtherPathsAndMethods() throws Exception {
+    RateLimitFilter f = RateLimitFilter.forPublicQuote(new RateLimiter(1, 60_000, System::currentTimeMillis), 60);
+    for (int i = 0; i < 3; i++) {
+      assertThat(run(f, get("/api/quotes/1", "1.1.1.1")).getStatus()).isEqualTo(200);
+      assertThat(run(f, get("/api/public/other", "1.1.1.1")).getStatus()).isEqualTo(200);
+      assertThat(run(f, post("/api/public/quotes/x", null, "1.1.1.1")).getStatus()).isEqualTo(200);
+    }
+  }
+
+  @Test
+  void otherLimiters_doNotSetRetryAfter() throws Exception {
+    RateLimitFilter f = RateLimitFilter.forRegistration(new RateLimiter(1, 60_000, System::currentTimeMillis));
+    run(f, post("/api/auth/register", null, "1.1.1.1"));
+    assertThat(run(f, post("/api/auth/register", null, "1.1.1.1")).getHeader("Retry-After")).isNull();
+  }
 }

@@ -112,4 +112,27 @@ class PublicQuoteEndpointTest {
 
     verify(shareService).getPublicQuote(TOKEN);
   }
+
+  @Test
+  void rateLimit_isWiredIntoTheChain_perIp_withRetryAfter_andSecurityHeaders() throws Exception {
+    when(shareService.getPublicQuote(TOKEN)).thenReturn(sample());
+    for (int i = 0; i < 60; i++) {
+      mvc.perform(get("/api/public/quotes/" + TOKEN).with(ip("9.9.9.9"))).andExpect(status().isOk());
+    }
+
+    mvc.perform(get("/api/public/quotes/" + TOKEN).with(ip("9.9.9.9")))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string("Retry-After", "60"))
+        .andExpect(header().string("Cache-Control", containsString("no-store")))
+        .andExpect(header().string("Referrer-Policy", "no-referrer"));
+    // another IP is unaffected
+    mvc.perform(get("/api/public/quotes/" + TOKEN).with(ip("8.8.8.8"))).andExpect(status().isOk());
+  }
+
+  private static org.springframework.test.web.servlet.request.RequestPostProcessor ip(String addr) {
+    return r -> {
+      r.setRemoteAddr(addr);
+      return r;
+    };
+  }
 }

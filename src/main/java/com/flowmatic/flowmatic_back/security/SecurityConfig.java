@@ -54,6 +54,8 @@ public class SecurityConfig {
         .addFilterBefore(RateLimitFilter.forLogin(
             new RateLimiter(10, MINUTE, System::currentTimeMillis),
             new RateLimiter(30, MINUTE, System::currentTimeMillis)), JWTAuthenticationFilter.class)
+        .addFilterBefore(RateLimitFilter.forPublicQuote(
+            new RateLimiter(60, MINUTE, System::currentTimeMillis), MINUTE / 1000), JWTAuthenticationFilter.class)
         .addFilterAfter(RateLimitFilter.forExtraction(
             new RateLimiter(10, 60 * MINUTE, System::currentTimeMillis)), AuthorizationFilter.class)
         .authorizeHttpRequests(auth -> auth
