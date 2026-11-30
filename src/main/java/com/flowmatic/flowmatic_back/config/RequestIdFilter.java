@@ -20,7 +20,7 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * Reads or generates X-Request-Id, exposes it in the MDC (key "requestId", printed by logging.pattern.level) and
  * in the response header, and logs one INFO line per request. Runs before Spring Security so 401/403/429 are logged too.
- * Logs only method, path (no query string), status and duration: never bodies, headers, tokens or emails.
+ * Logs only method, path (no query string; share tokens redacted), status and duration: never bodies, headers, tokens or emails.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -30,6 +30,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
   static final String MDC_KEY = "requestId";
   // An incoming id ends up in logs: accept only a short, harmless charset so it cannot forge log lines.
   private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}");
+  private static final String SHARE_PREFIX = "/api/public/quotes/";
   private static final Logger log = LoggerFactory.getLogger(RequestIdFilter.class);
 
   @Override
@@ -44,6 +45,10 @@ public class RequestIdFilter extends OncePerRequestFilter {
       chain.doFilter(request, response);
     } finally {
       String path = request.getRequestURI();
+      // The share token is a bearer secret: it must never reach the logs.
+      if (path.startsWith(SHARE_PREFIX)) {
+        path = SHARE_PREFIX + "{redacted}";
+      }
       // ponytail: probes hit every few seconds, skipped to keep logs readable; remove the check to log them
       if (!path.startsWith("/actuator/health")) {
         log.info("{} {} -> {} in {} ms", request.getMethod(), path, response.getStatus(),
