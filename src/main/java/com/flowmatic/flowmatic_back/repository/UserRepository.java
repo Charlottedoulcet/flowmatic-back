@@ -9,11 +9,12 @@ import com.flowmatic.flowmatic_back.entity.User;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
-  public Optional<User> findByEmail(String email);
+  // Always case-insensitive: legacy rows may be stored with mixed case (the unique index is case-sensitive).
+  public Optional<User> findByEmailIgnoreCase(String email);
 
-  public Boolean existsByEmail(String email);
+  public Boolean existsByEmailIgnoreCase(String email);
 
-  public Boolean existsByEmailAndIdNot(String email, Long id);
+  public Boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
 
   public List<User> findByAgencyId(Long agencyId);
 

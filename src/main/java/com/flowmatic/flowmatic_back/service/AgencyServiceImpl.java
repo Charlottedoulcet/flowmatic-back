@@ -45,7 +45,7 @@ public class AgencyServiceImpl implements AgencyService {
   }
 
   private User findUserByEmail(String email) {
-    return userRepository.findByEmail(email)
+    return userRepository.findByEmailIgnoreCase(email)
         .orElseThrow(() -> new ResourceNotFoundException("Utilisateur non trouvé : " + email));
   }
 

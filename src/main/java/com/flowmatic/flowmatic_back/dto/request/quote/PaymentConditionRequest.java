@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class PaymentConditionRequest {
 
-  @NotBlank(message = "La desription est obligatoire")
+  @NotBlank(message = "La description est obligatoire")
   @Size(max = 500, message = "La description ne peut pas dépasser 500 caractères")
   private String description;
 

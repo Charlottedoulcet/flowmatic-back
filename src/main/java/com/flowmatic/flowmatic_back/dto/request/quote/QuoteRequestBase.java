@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.DecimalMax;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -45,6 +46,7 @@ public abstract class QuoteRequestBase {
   @Size(max = 255, message = "La destination ne peut pas dépasser 255 caractères")
   private String destination;
 
+  @Size(max = 5000, message = "Les souhaits de voyage ne peut pas dépasser 5000 caractères")
   private String travelWishes;
 
   @NotNull(message = "La date de départ est obligatoire")
@@ -55,6 +57,7 @@ public abstract class QuoteRequestBase {
 
   @NotNull(message = "Le prix par personne est obligatoire")
   @Positive(message = "Le prix doit être > 0")
+  @DecimalMax(value = "99999999.99", message = "Le prix ne peut pas dépasser 99 999 999,99")
   private BigDecimal pricePerPerson;
 
   @NotBlank(message = "La devise est obligatoire")
@@ -65,29 +68,48 @@ public abstract class QuoteRequestBase {
   @Pattern(regexp = "^(|https://.+)$", message = "L'URL de l'image doit commencer par https://")
   private String coverImageUrl;
 
-  @Valid
   @Size(max = 60, message = "60 jours maximum")
-  private List<QuoteDayRequest> days;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid QuoteDayRequest> days;
 
-  @Valid
   @Size(max = 60, message = "60 inclusions maximum")
-  private List<QuoteInclusionRequest> inclusions;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid QuoteInclusionRequest> inclusions;
 
-  @Valid
   @Size(max = 60, message = "60 conditions de paiement maximum")
-  private List<PaymentConditionRequest> paymentConditions;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid PaymentConditionRequest> paymentConditions;
 
-  @Valid
   @Size(max = 60, message = "60 suppléments maximum")
-  private List<QuoteSupplementRequest> supplements;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid QuoteSupplementRequest> supplements;
 
-  @Valid
   @Size(max = 60, message = "60 hébergements maximum")
-  private List<QuoteAccomodationRequest> accommodations;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid QuoteAccomodationRequest> accommodations;
 
   @JsonIgnore
   @AssertTrue(message = "La date de retour doit être postérieure ou égale à la date de départ")
   public boolean isEndDateOnOrAfterStartDate() {
     return startDate == null || endDate == null || !endDate.isBefore(startDate);
+  }
+
+  @JsonIgnore
+  @AssertTrue(message = "La somme des pourcentages des conditions de paiement ne peut pas dépasser 100")
+  public boolean isPaymentConditionPercentagesWithinHundred() {
+    if (paymentConditions == null) {
+      return true;
+    }
+    BigDecimal total = paymentConditions.stream()
+        .filter(p -> p != null && p.getPercentage() != null)
+        .map(PaymentConditionRequest::getPercentage)
+        .reduce(BigDecimal.ZERO, BigDecimal::add);
+    return total.compareTo(new BigDecimal("100")) <= 0;
+  }
+
+  @JsonIgnore
+  @AssertTrue(message = "Deux jours ne peuvent pas avoir le même numéro")
+  public boolean isDayNumbersUnique() {
+    if (days == null) {
+      return true;
+    }
+    List<Integer> numbers = days.stream().filter(d -> d != null && d.getDayNumber() != null)
+        .map(QuoteDayRequest::getDayNumber).toList();
+    return numbers.size() == new java.util.HashSet<>(numbers).size();
   }
 }

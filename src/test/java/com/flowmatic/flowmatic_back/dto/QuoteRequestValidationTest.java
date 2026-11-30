@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import com.flowmatic.flowmatic_back.dto.request.agency.AgencyUpdateRequest;
+import com.flowmatic.flowmatic_back.dto.request.quote.PaymentConditionRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteCreateRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteDayRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteSupplementRequest;
@@ -213,5 +214,74 @@ class QuoteRequestValidationTest {
     assertThat(invalidFields(s)).contains("currency");
     s.setCurrency("us");
     assertThat(invalidFields(s)).contains("currency");
+  }
+
+  @Test
+  void nullElementInAnyChildList_isRejected() {
+    List<QuoteCreateRequest> requests = List.of(valid(), valid(), valid(), valid(), valid());
+    requests.get(0).setDays(Collections.singletonList(null));
+    requests.get(1).setInclusions(Collections.singletonList(null));
+    requests.get(2).setSupplements(Collections.singletonList(null));
+    requests.get(3).setPaymentConditions(Collections.singletonList(null));
+    requests.get(4).setAccommodations(Collections.singletonList(null));
+    List<String> expected = List.of("days[0].<list element>", "inclusions[0].<list element>", "supplements[0].<list element>",
+        "paymentConditions[0].<list element>", "accommodations[0].<list element>");
+    for (int i = 0; i < requests.size(); i++) {
+      assertThat(invalidFields(requests.get(i))).containsExactly(expected.get(i));
+    }
+  }
+
+  private static PaymentConditionRequest payment(String pct) {
+    PaymentConditionRequest p = new PaymentConditionRequest();
+    p.setDescription("Acompte");
+    p.setDueDateDescription("À la réservation");
+    p.setPercentage(new BigDecimal(pct));
+    return p;
+  }
+
+  @Test
+  void paymentPercentages_summingOver100_areRejected() {
+    QuoteCreateRequest r = valid();
+    r.setPaymentConditions(List.of(payment("60"), payment("40.01")));
+    assertThat(invalidFields(r)).containsExactly("paymentConditionPercentagesWithinHundred");
+    r.setPaymentConditions(List.of(payment("60"), payment("40")));
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  @Test
+  void duplicateDayNumbers_areRejected() {
+    QuoteCreateRequest r = valid();
+    r.setDays(List.of(day(1), day(2), day(1)));
+    assertThat(invalidFields(r)).containsExactly("dayNumbersUnique");
+    r.setDays(List.of(day(1), day(2)));
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  private static QuoteDayRequest day(int n) {
+    QuoteDayRequest d = new QuoteDayRequest();
+    d.setDayNumber(n);
+    d.setDate("Jour " + n);
+    d.setTitle("Titre");
+    return d;
+  }
+
+  @Test
+  void supplementPricePerPerson_mustNotBeNegative() {
+    QuoteSupplementRequest s = new QuoteSupplementRequest();
+    s.setDescription("Single");
+    s.setPricePerPerson(new BigDecimal("-0.01"));
+    assertThat(invalidFields(s)).containsExactly("pricePerPerson");
+    s.setPricePerPerson(BigDecimal.ZERO);
+    assertThat(validator.validate(s)).isEmpty();
+  }
+
+  @Test
+  void supplementTotalPrice_mustNotBeNegative() {
+    QuoteSupplementRequest s = new QuoteSupplementRequest();
+    s.setDescription("Single");
+    s.setTotalPrice(new BigDecimal("-1.00"));
+    assertThat(invalidFields(s)).containsExactly("totalPrice");
+    s.setTotalPrice(BigDecimal.ZERO);
+    assertThat(validator.validate(s)).isEmpty();
   }
 }

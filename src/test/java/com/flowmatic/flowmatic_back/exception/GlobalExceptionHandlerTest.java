@@ -41,6 +41,11 @@ class GlobalExceptionHandlerTest {
     @PostMapping("/body")
     String body(@RequestBody Body b) { return "ok"; }
 
+    @PostMapping("/quote")
+    String quote(@jakarta.validation.Valid @RequestBody com.flowmatic.flowmatic_back.dto.request.quote.QuoteCreateRequest q) {
+      return "ok";
+    }
+
     @GetMapping("/int")
     String num(@RequestParam int n) { return "ok"; }
 
@@ -211,5 +216,19 @@ class GlobalExceptionHandlerTest {
   @Test
   void extractionFailureIs502() throws Exception {
     mvc.perform(get("/bad-gateway")).andExpect(status().isBadGateway());
+  }
+
+  @Test
+  void quoteValidationMessages_namePublicFields() throws Exception {
+    String json = "{\"title\":\"T\",\"clientName\":\"C\",\"participantCount\":2,\"destination\":\"D\","
+        + "\"startDate\":\"2026-06-01\",\"endDate\":\"2026-06-02\",\"pricePerPerson\":10,\"currency\":\"EUR\","
+        + "\"days\":[null,{\"dayNumber\":1,\"date\":\"a\",\"title\":\"a\"},{\"dayNumber\":1,\"date\":\"b\",\"title\":\"b\"}],"
+        + "\"paymentConditions\":[{\"description\":\"a\",\"percentage\":70,\"dueDateDescription\":\"x\"},"
+        + "{\"description\":\"b\",\"percentage\":70,\"dueDateDescription\":\"y\"}]}";
+    mvc.perform(post("/quote").contentType(MediaType.APPLICATION_JSON).content(json))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("days[0]: ")))
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("paymentConditions: ")))
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("days: ")));
   }
 }

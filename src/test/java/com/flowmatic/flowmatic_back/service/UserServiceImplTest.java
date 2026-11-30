@@ -72,8 +72,8 @@ class UserServiceImplTest {
     void createUser_validRequest_savesUserWithEncodedPassword() {
         UserCreateRequest request = buildCreateRequest("nouvel@test.com", Set.of("EMPLOYEE"));
 
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
-        when(userRepository.existsByEmail("nouvel@test.com")).thenReturn(false);
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.existsByEmailIgnoreCase("nouvel@test.com")).thenReturn(false);
         when(passwordEncoder.encode("motdepasse123")).thenReturn("$2a$hash");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(userMapper.toResponse(any(User.class))).thenReturn(new UserResponse());
@@ -90,8 +90,8 @@ class UserServiceImplTest {
     void createUser_duplicateEmail_throws() {
         UserCreateRequest request = buildCreateRequest("existant@test.com", Set.of("EMPLOYEE"));
 
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
-        when(userRepository.existsByEmail("existant@test.com")).thenReturn(true);
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.existsByEmailIgnoreCase("existant@test.com")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.createUser(request, "admin@test.com"))
                 .isInstanceOf(DuplicateResourceException.class);
@@ -103,8 +103,8 @@ class UserServiceImplTest {
     void createUser_invalidRole_throws() {
         UserCreateRequest request = buildCreateRequest("nouvel@test.com", Set.of("SUPERADMIN"));
 
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
-        when(userRepository.existsByEmail("nouvel@test.com")).thenReturn(false);
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.existsByEmailIgnoreCase("nouvel@test.com")).thenReturn(false);
 
         assertThatThrownBy(() -> userService.createUser(request, "admin@test.com"))
                 .isInstanceOf(BadRequestException.class)
@@ -115,7 +115,7 @@ class UserServiceImplTest {
     void deleteUser_otherEmployee_nullifiesQuotesAndDeletes() {
         User employe = buildEmployee(99L, "employe@test.com");
 
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
         when(userRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.of(employe));
 
         userService.deleteUser(99L, "admin@test.com");
@@ -126,7 +126,7 @@ class UserServiceImplTest {
 
     @Test
     void deleteUser_self_throws() {
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
         when(userRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(admin));
 
         assertThatThrownBy(() -> userService.deleteUser(1L, "admin@test.com"))
@@ -137,7 +137,7 @@ class UserServiceImplTest {
 
     @Test
     void deleteUser_otherAgency_throws() {
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
         when(userRepository.findByIdAndAgencyId(999L, 1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.deleteUser(999L, "admin@test.com"))
@@ -148,7 +148,7 @@ class UserServiceImplTest {
     void updateUser_removeSelfAdminRole_throws() {
         UserUpdateRequest request = buildUpdateRequest("admin@test.com", Set.of("EMPLOYEE"));
 
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
         when(userRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(admin));
 
         assertThatThrownBy(() -> userService.updateUser(1L, request, "admin@test.com"))
@@ -161,7 +161,7 @@ class UserServiceImplTest {
     void updateUser_removeSelfAdminRoleWhileChangingEmail_throws() {
         UserUpdateRequest request = buildUpdateRequest("autre@test.com", Set.of("EMPLOYEE"));
 
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
         when(userRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(admin));
 
         assertThatThrownBy(() -> userService.updateUser(1L, request, "admin@test.com"))
@@ -176,9 +176,9 @@ class UserServiceImplTest {
         User employe = buildEmployee(99L, "employe@test.com");
         UserUpdateRequest request = buildUpdateRequest("pris@test.com", Set.of("EMPLOYEE"));
 
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
         when(userRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.of(employe));
-        when(userRepository.existsByEmailAndIdNot("pris@test.com", 99L)).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCaseAndIdNot("pris@test.com", 99L)).thenReturn(true);
 
         assertThatThrownBy(() -> userService.updateUser(99L, request, "admin@test.com"))
                 .isInstanceOf(DuplicateResourceException.class);
@@ -195,7 +195,7 @@ class UserServiceImplTest {
         UserUpdateRequest request = buildUpdateRequest("employe@test.com", Set.of("EMPLOYEE"));
         request.setPassword(null);
 
-        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
         when(userRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.of(employe));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(userMapper.toResponse(any(User.class))).thenReturn(new UserResponse());
@@ -233,5 +233,103 @@ class UserServiceImplTest {
         employe.setAgency(agency);
         employe.setRoles(new HashSet<>(Set.of(Role.EMPLOYEE)));
         return employe;
+    }
+
+    @Test
+    void createUser_mixedCaseEmail_duplicateCheckedAndStoredLowercase() {
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.existsByEmailIgnoreCase("bob@x.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.createUser(
+                buildCreateRequest(" Bob@X.com", Set.of("EMPLOYEE")), "admin@test.com"))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
+    void createUser_mixedCaseEmail_isStoredLowercase() {
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.existsByEmailIgnoreCase("bob@x.com")).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("$2a$hash");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userMapper.toResponse(any(User.class))).thenReturn(new UserResponse());
+
+        userService.createUser(buildCreateRequest("Bob@X.com", Set.of("EMPLOYEE")), "admin@test.com");
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getEmail()).isEqualTo("bob@x.com");
+    }
+
+    @Test
+    void updateUser_mixedCaseEmail_duplicateCheckedAndStoredLowercase() {
+        User employe = buildEmployee(99L, "employe@test.com");
+        UserUpdateRequest request = new UserUpdateRequest();
+        request.setFirstName("A");
+        request.setLastName("B");
+        request.setEmail("Bob@X.com");
+        request.setRoles(Set.of("EMPLOYEE"));
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.of(employe));
+        when(userRepository.existsByEmailIgnoreCaseAndIdNot("bob@x.com", 99L)).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userMapper.toResponse(any(User.class))).thenReturn(new UserResponse());
+
+        userService.updateUser(99L, request, "admin@test.com");
+
+        assertThat(employe.getEmail()).isEqualTo("bob@x.com");
+    }
+
+    @Test
+    void loadUserByUsername_isCaseInsensitive() {
+        User bob = buildEmployee(5L, "bob@x.com");
+        bob.setPassword("h");
+        when(userRepository.findByEmailIgnoreCase("bob@x.com")).thenReturn(Optional.of(bob));
+
+        assertThat(userService.loadUserByUsername(" Bob@X.com ").getUsername()).isEqualTo("bob@x.com");
+    }
+
+    @Test
+    void loadUserByUsername_findsLegacyMixedCaseRow() {
+        User legacy = buildEmployee(5L, "Alice@Example.com");
+        legacy.setPassword("h");
+        when(userRepository.findByEmailIgnoreCase("alice@example.com")).thenReturn(Optional.of(legacy));
+
+        assertThat(userService.loadUserByUsername("alice@example.com").getUsername())
+                .isEqualTo("Alice@Example.com");
+    }
+
+    @Test
+    void createUser_lowercaseTwinOfLegacyMixedCaseEmail_isRejected() {
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.existsByEmailIgnoreCase("alice@example.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.createUser(
+                buildCreateRequest("alice@example.com", Set.of("EMPLOYEE")), "admin@test.com"))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
+    void updateUser_lowercaseTwinOfLegacyMixedCaseEmail_isRejected() {
+        User employe = buildEmployee(99L, "employe@test.com");
+        UserUpdateRequest request = new UserUpdateRequest();
+        request.setFirstName("A");
+        request.setLastName("B");
+        request.setEmail("alice@example.com");
+        request.setRoles(Set.of("EMPLOYEE"));
+        when(userRepository.findByEmailIgnoreCase("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.of(employe));
+        when(userRepository.existsByEmailIgnoreCaseAndIdNot("alice@example.com", 99L)).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.updateUser(99L, request, "admin@test.com"))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
+    void currentUserLookup_isCaseInsensitiveAndPassesPrincipalAsIs() {
+        // a legacy principal "Admin@Test.com" must still resolve to its row
+        when(userRepository.findByEmailIgnoreCase("Admin@Test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByAgencyId(1L)).thenReturn(java.util.List.of());
+
+        assertThat(userService.getAllUsers("Admin@Test.com")).isEmpty();
     }
 }

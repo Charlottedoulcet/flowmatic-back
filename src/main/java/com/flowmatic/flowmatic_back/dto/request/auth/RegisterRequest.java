@@ -3,25 +3,31 @@ package com.flowmatic.flowmatic_back.dto.request.auth;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import com.flowmatic.flowmatic_back.validation.MaxUtf8Bytes;
 import lombok.Data;
 
 @Data
 public class RegisterRequest {
 
-  @NotBlank
+  @Size(max = 255, message = "Le nom de l'agence ne peut pas dépasser 255 caractères")
+  @NotBlank(message = "Le nom de l'agence est obligatoire")
   private String agencyName;
 
-  @NotBlank
+  @Size(max = 100, message = "Le prénom ne peut pas dépasser 100 caractères")
+  @NotBlank(message = "Le prénom est obligatoire")
   private String firstName;
 
-  @NotBlank
+  @Size(max = 100, message = "Le nom ne peut pas dépasser 100 caractères")
+  @NotBlank(message = "Le nom est obligatoire")
   private String lastName;
 
-  @NotBlank
-  @Email
+  @Size(max = 255, message = "L'adresse e-mail ne peut pas dépasser 255 caractères")
+  @NotBlank(message = "L'adresse e-mail est obligatoire")
+  @Email(message = "L'adresse e-mail est invalide")
   private String email;
 
-  @NotBlank
+  @NotBlank(message = "Le mot de passe est obligatoire")
   @Size(min = 8, message = "Le mot de passe doit contenir au moins 8 caractères")
+  @MaxUtf8Bytes(value = 72, message = "Le mot de passe est trop long (72 octets maximum)")
   private String password;
 }
