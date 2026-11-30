@@ -1,6 +1,7 @@
 package com.flowmatic.flowmatic_back.config;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -64,6 +65,12 @@ class ActuatorHealthTest {
         .andExpect(jsonPath("$.status").value("UP"));
     mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("UP"));
+  }
+
+  @Test
+  void health_carriesTheRequestIdHeader() throws Exception {
+    mvc.perform(get("/actuator/health").header("X-Request-Id", "probe-1"))
+        .andExpect(header().string("X-Request-Id", "probe-1"));
   }
 
   @Test
