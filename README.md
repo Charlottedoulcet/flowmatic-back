@@ -392,6 +392,20 @@ The extracted JSON is returned to the frontend where the user reviews and valida
 
 ---
 
+## ⚙️ CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on push and pull requests to `dev` and `main`:
+
+- **test**: Java 21, a `postgres:16` service, fake env values, then `./mvnw -B verify` (unit tests + `contextLoads`).
+- **docker**: `docker build .` (no push).
+
+Run the same locally (needs PostgreSQL on `localhost:5432` with a `flowmatic` database, and the `.env` variables exported):
+
+```bash
+./mvnw -B verify
+docker build .
+```
+
 ## 👩‍💻 Team
 
 | Developer                   | GitHub                                                   | LinkedIn                                                        |
