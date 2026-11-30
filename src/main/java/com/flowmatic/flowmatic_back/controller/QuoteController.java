@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -44,9 +44,9 @@ public class QuoteController {
 
   @GetMapping
   @PreAuthorize("hasRole('EMPLOYEE')")
-  public ResponseEntity<List<QuoteListResponse>> getAllQuotes(@AuthenticationPrincipal String userEmail) {
+  public ResponseEntity<List<QuoteListResponse>> getAllQuotes(Authentication auth) {
 
-    return ResponseEntity.ok(quoteService.getAllByAgency(userEmail));
+    return ResponseEntity.ok(quoteService.getAllByAgency(auth.getName()));
   }
 
   @PatchMapping("/{id}/status")
@@ -54,18 +54,18 @@ public class QuoteController {
   public ResponseEntity<QuoteListResponse> updateStatus(
       @PathVariable Long id,
       @Valid @RequestBody StatusUpdateRequest request,
-      @AuthenticationPrincipal String userEmail) {
+      Authentication auth) {
 
-    return ResponseEntity.ok(quoteService.updateStatus(id, request.getStatus(), userEmail));
+    return ResponseEntity.ok(quoteService.updateStatus(id, request.getStatus(), auth.getName()));
   }
 
   @PostMapping
   @PreAuthorize("hasRole('EMPLOYEE')")
   public ResponseEntity<QuoteResponse> createQuote(
       @Valid @RequestBody QuoteCreateRequest request,
-      @AuthenticationPrincipal String userEmail) {
+      Authentication auth) {
 
-    QuoteResponse created = quoteService.createQuote(request, userEmail);
+    QuoteResponse created = quoteService.createQuote(request, auth.getName());
 
     return ResponseEntity.status(HttpStatus.CREATED).body(created);
   }
@@ -74,9 +74,9 @@ public class QuoteController {
   @PreAuthorize("hasRole('EMPLOYEE')")
   public ResponseEntity<QuoteResponse> getQuoteById(
       @PathVariable Long id,
-      @AuthenticationPrincipal String userEmail) {
+      Authentication auth) {
 
-    return ResponseEntity.ok(quoteService.getQuoteById(id, userEmail));
+    return ResponseEntity.ok(quoteService.getQuoteById(id, auth.getName()));
   }
 
   @PutMapping("/{id}")
@@ -84,26 +84,25 @@ public class QuoteController {
   public ResponseEntity<QuoteResponse> updateQuote(
       @PathVariable Long id,
       @Valid @RequestBody QuoteUpdateRequest request,
-      @AuthenticationPrincipal String userEmail) {
+      Authentication auth) {
 
-    return ResponseEntity.ok(quoteService.updateQuote(id, request, userEmail));
+    return ResponseEntity.ok(quoteService.updateQuote(id, request, auth.getName()));
   }
 
   @DeleteMapping("/{id}")
   @PreAuthorize("hasRole('EMPLOYEE')")
   public ResponseEntity<Void> deleteQuote(
       @PathVariable Long id,
-      @AuthenticationPrincipal String userEmail) {
+      Authentication auth) {
 
-    quoteService.deleteQuote(id, userEmail);
+    quoteService.deleteQuote(id, auth.getName());
     return ResponseEntity.noContent().build();
   }
 
   @PostMapping(value = "/extract", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @PreAuthorize("hasRole('EMPLOYEE')")
   public ResponseEntity<ExtractionResponse> extractFromPdf(
-      @RequestParam("file") MultipartFile file,
-      @AuthenticationPrincipal String userEmail) {
+      @RequestParam("file") MultipartFile file) {
     ExtractionResponse extracted = pdfExtractionService.extractFromPdf(file);
     return ResponseEntity.ok(extracted);
   }
