@@ -13,6 +13,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
   public Boolean existsByEmail(String email);
 
+  public Boolean existsByEmailAndIdNot(String email, Long id);
+
   public List<User> findByAgencyId(Long agencyId);
 
   public Optional<User> findByIdAndAgencyId(Long id, Long agencyId);

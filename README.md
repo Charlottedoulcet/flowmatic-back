@@ -207,7 +207,13 @@ CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 CLAUDE_API_KEY=your_anthropic_api_key
 UNSPLASH_ACCESS_KEY=your_unsplash_access_key
+CORS_ALLOWED_ORIGIN=http://localhost:5173
+FORWARD_HEADERS_STRATEGY=none
 ```
+
+> `FORWARD_HEADERS_STRATEGY`: keep `none` when the API is exposed directly (rate limiting uses the socket IP and
+> `X-Forwarded-For` cannot be spoofed). Set `native` only behind a trusted reverse proxy that overwrites
+> `X-Forwarded-For`; otherwise all clients share the proxy IP and therefore one rate limit.
 
 4. **Start the application**
 

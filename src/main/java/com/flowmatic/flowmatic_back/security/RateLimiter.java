@@ -1,0 +1,78 @@
+package com.flowmatic.flowmatic_back.security;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
+
+/** Sliding-window limiter: at most {@code max} hits per key within {@code windowMs}. */
+public class RateLimiter {
+
+  private final int max;
+  private final long windowMs;
+  private final LongSupplier clock;
+  private final ConcurrentHashMap<String, Deque<Long>> hits = new ConcurrentHashMap<>();
+  private final int maxKeys;
+  private volatile long lastSweep;
+
+  public RateLimiter(int max, long windowMs, LongSupplier clock) {
+    this(max, windowMs, clock, 100_000);
+  }
+
+  /** {@code maxKeys} caps distinct keys held in memory; at the cap, new keys are allowed but untracked. */
+  public RateLimiter(int max, long windowMs, LongSupplier clock, int maxKeys) {
+    this.maxKeys = maxKeys;
+    this.max = max;
+    this.windowMs = windowMs;
+    this.clock = clock;
+    this.lastSweep = clock.getAsLong();
+  }
+
+  int maxKeyLength() {
+    return hits.keySet().stream().mapToInt(String::length).max().orElse(0);
+  }
+
+  public boolean tryAcquire(String key) {
+    long now = clock.getAsLong();
+    sweep(now, false);
+    if (!hits.containsKey(key) && hits.size() >= maxKeys) {
+      sweep(now, true);
+      // Still full of live keys: do NOT reject (a flood of fake keys would black out real clients). Stop tracking
+      // this new key instead, i.e. this limiter is skipped for it; other limiters on the request still apply.
+      // ponytail: ceiling = maxKeys live keys per window; beyond it new keys go untracked until the next sweep
+      // (also a soft cap: the size check is not atomic with insert). Shared store (Redis/Bucket4j) if that matters.
+      if (hits.size() >= maxKeys) {
+        return true;
+      }
+    }
+    Deque<Long> timestamps = hits.computeIfAbsent(key, k -> new ArrayDeque<>());
+    synchronized (timestamps) {
+      while (!timestamps.isEmpty() && now - timestamps.peekFirst() > windowMs) {
+        timestamps.pollFirst();
+      }
+      if (timestamps.size() >= max) {
+        return false;
+      }
+      timestamps.addLast(now);
+      return true;
+    }
+  }
+
+  int size() {
+    return hits.size();
+  }
+
+  // ponytail: in-memory, per-instance, memory bounded by distinct keys seen in one window (swept once per
+  // window). Swap for a shared store (Redis/Bucket4j) when running several instances.
+  private void sweep(long now, boolean force) {
+    if (!force && now - lastSweep <= windowMs) {
+      return;
+    }
+    lastSweep = now;
+    hits.entrySet().removeIf(e -> {
+      synchronized (e.getValue()) {
+        return e.getValue().isEmpty() || now - e.getValue().peekLast() > windowMs;
+      }
+    });
+  }
+}

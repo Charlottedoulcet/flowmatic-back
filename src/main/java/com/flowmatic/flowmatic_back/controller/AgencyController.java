@@ -2,7 +2,7 @@ package com.flowmatic.flowmatic_back.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,15 +28,15 @@ public class AgencyController {
   @GetMapping
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<AgencyResponse> getAgency(
-      @AuthenticationPrincipal String userEmail) {
-    return ResponseEntity.ok(agencyService.getAgency(userEmail));
+      Authentication auth) {
+    return ResponseEntity.ok(agencyService.getAgency(auth.getName()));
   }
 
   @PutMapping
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<AgencyResponse> updateAgency(
       @Valid @RequestBody AgencyUpdateRequest request,
-      @AuthenticationPrincipal String userEmail) {
-    return ResponseEntity.ok(agencyService.updateAgency(request, userEmail));
+      Authentication auth) {
+    return ResponseEntity.ok(agencyService.updateAgency(request, auth.getName()));
   }
 }

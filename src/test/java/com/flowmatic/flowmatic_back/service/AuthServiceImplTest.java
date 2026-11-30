@@ -67,7 +67,7 @@ class AuthServiceImplTest {
         when(agencyRepository.save(any(Agency.class))).thenReturn(savedAgency);
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$hash");
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
-        when(jwtTokenService.createToken(anyString(), anyLong(), anyLong(), anySet()))
+        when(jwtTokenService.createToken(anyLong(), anyLong(), anySet()))
                 .thenReturn("jwt.token.here");
 
         AuthResponse response = authService.register(request);
@@ -94,6 +94,18 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void register_concurrentDuplicate_throwsDuplicateResource() {
+        when(userRepository.existsByEmail("race@agence.com")).thenReturn(false);
+        when(agencyRepository.save(any(Agency.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(passwordEncoder.encode(anyString())).thenReturn("$2a$hash");
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_email"));
+
+        assertThatThrownBy(() -> authService.register(buildRegisterRequest("race@agence.com")))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
     void register_newEmail_passwordIsEncoded() {
         RegisterRequest request = buildRegisterRequest("bob@agence.com");
 
@@ -112,7 +124,7 @@ class AuthServiceImplTest {
         when(agencyRepository.save(any(Agency.class))).thenReturn(savedAgency);
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$hashed");
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
-        when(jwtTokenService.createToken(anyString(), anyLong(), anyLong(), anySet())).thenReturn("token");
+        when(jwtTokenService.createToken(anyLong(), anyLong(), anySet())).thenReturn("token");
 
         authService.register(request);
 

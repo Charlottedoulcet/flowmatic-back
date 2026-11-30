@@ -1,6 +1,5 @@
 package com.flowmatic.flowmatic_back.security;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -9,8 +8,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
+import com.flowmatic.flowmatic_back.repository.UserRepository;
 import com.flowmatic.flowmatic_back.security.filter.JWTAuthenticationFilter;
 import com.flowmatic.flowmatic_back.security.filter.JWTAuthorizationFilter;
 
@@ -21,16 +22,17 @@ import jakarta.servlet.http.HttpServletResponse;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+  private static final long MINUTE = 60_000;
+
   private final CustomAuthenticationManager customAuthenticationManager;
   private final CorsConfigurationSource corsConfigurationSource;
   private final JwtTokenService jwtTokenService;
-
-  @Value("${jwt.secret}")
-  private String jwtSecret;
+  private final UserRepository userRepository;
 
   public SecurityConfig(CustomAuthenticationManager customAuthenticationManager,
       CorsConfigurationSource corsConfigurationSource,
-      JwtTokenService jwtTokenService) {
+      JwtTokenService jwtTokenService, UserRepository userRepository) {
+    this.userRepository = userRepository;
     this.customAuthenticationManager = customAuthenticationManager;
     this.corsConfigurationSource = corsConfigurationSource;
     this.jwtTokenService = jwtTokenService;
@@ -46,8 +48,13 @@ public class SecurityConfig {
     http
         .csrf(csrf -> csrf.disable())
         .cors(cors -> cors.configurationSource(corsConfigurationSource))
-        .addFilterBefore(new RegistrationRateLimitFilter(),
-            JWTAuthenticationFilter.class)
+        .addFilterBefore(RateLimitFilter.forRegistration(
+            new RateLimiter(5, MINUTE, System::currentTimeMillis)), JWTAuthenticationFilter.class)
+        .addFilterBefore(RateLimitFilter.forLogin(
+            new RateLimiter(10, MINUTE, System::currentTimeMillis),
+            new RateLimiter(30, MINUTE, System::currentTimeMillis)), JWTAuthenticationFilter.class)
+        .addFilterAfter(RateLimitFilter.forExtraction(
+            new RateLimiter(10, 60 * MINUTE, System::currentTimeMillis)), AuthorizationFilter.class)
         .authorizeHttpRequests(auth -> auth
             .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
             .requestMatchers("/error").permitAll()
@@ -59,13 +66,16 @@ public class SecurityConfig {
             .anyRequest().authenticated())
         .addFilter(authenticationFilter)
         .addFilterAfter(
-            new JWTAuthorizationFilter(customAuthenticationManager, jwtSecret),
+            new JWTAuthorizationFilter(customAuthenticationManager, jwtTokenService, userRepository),
             JWTAuthenticationFilter.class)
         .sessionManagement(session -> session
             .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .exceptionHandling(ex -> ex
             .authenticationEntryPoint((request, response, authException) ->
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized")));
+                ErrorJson.write(response, HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized",
+                    "Authentification requise"))
+            .accessDeniedHandler((request, response, accessDenied) ->
+                ErrorJson.write(response, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Accès refusé")));
 
     return http.build();
   }
