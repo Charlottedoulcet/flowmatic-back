@@ -96,6 +96,18 @@ class OpenApiDocsTest {
   }
 
   @Test
+  void documentedStatusCodes_matchWhatTheServicesThrow() throws Exception {
+    mvc.perform(get("/v3/api-docs"))
+        .andExpect(jsonPath("$.paths['/api/users/{id}'].put.responses", hasKey("409")))
+        .andExpect(jsonPath("$.paths['/api/users/{id}'].delete.responses", hasKey("400")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}'].delete.responses", hasKey("400")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}'].put.responses", hasKey("400")))
+        .andExpect(jsonPath("$.paths['/api/uploads/image'].post.summary")
+            .value(org.hamcrest.Matchers.containsString("5 MB")))
+        .andExpect(jsonPath("$.paths['/api/uploads/image'].post.responses", hasKey("400")));
+  }
+
+  @Test
   void otherEndpoints_stillNeedAToken() throws Exception {
     mvc.perform(get("/api/quotes")).andExpect(status().isUnauthorized());
   }

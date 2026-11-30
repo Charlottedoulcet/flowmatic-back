@@ -130,6 +130,7 @@ public class QuoteController {
   @Operation(summary = "Delete a quote")
   @ApiResponses({
       @ApiResponse(responseCode = "204", description = "Deleted"),
+      @ApiResponse(responseCode = "400", description = "Signed or paid quote cannot be deleted"),
       @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
       @ApiResponse(responseCode = "403", description = "Role not allowed"),
       @ApiResponse(responseCode = "404", description = "Not found") })

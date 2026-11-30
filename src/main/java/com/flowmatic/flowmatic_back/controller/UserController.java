@@ -60,7 +60,8 @@ public class UserController {
       @ApiResponse(responseCode = "400", description = "Invalid request"),
       @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
       @ApiResponse(responseCode = "403", description = "Role not allowed"),
-      @ApiResponse(responseCode = "404", description = "Not found") })
+      @ApiResponse(responseCode = "404", description = "Not found"),
+      @ApiResponse(responseCode = "409", description = "Email already used") })
   public ResponseEntity<UserResponse> updateUser(
       @PathVariable Long id,
       @Valid @RequestBody UserUpdateRequest request,
@@ -73,6 +74,7 @@ public class UserController {
   @Operation(summary = "Delete a user (ADMIN)")
   @ApiResponses({
       @ApiResponse(responseCode = "204", description = "Deleted"),
+      @ApiResponse(responseCode = "400", description = "Cannot delete your own account"),
       @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
       @ApiResponse(responseCode = "403", description = "Role not allowed"),
       @ApiResponse(responseCode = "404", description = "Not found") })

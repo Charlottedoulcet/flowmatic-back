@@ -30,12 +30,12 @@ public class UploadController {
 
   @PostMapping(value = "/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @PreAuthorize("isAuthenticated()")
-  @Operation(summary = "Upload an image (max 10MB)")
+  @Operation(summary = "Upload an image (JPG, PNG or WebP, max 5 MB)")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "OK"),
-      @ApiResponse(responseCode = "400", description = "Invalid request"),
+      @ApiResponse(responseCode = "400", description = "Unsupported format or image over 5 MB"),
       @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
-      @ApiResponse(responseCode = "413", description = "File too large"),
+      @ApiResponse(responseCode = "413", description = "Multipart request over 10 MB"),
       @ApiResponse(responseCode = "502", description = "Upstream service failed") })
   public ResponseEntity<Map<String, String>> uploadImage(
       @RequestParam("file") MultipartFile file) {
