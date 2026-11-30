@@ -1,0 +1,55 @@
+package com.flowmatic.flowmatic_back.config;
+
+import java.io.IOException;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+/**
+ * Reads or generates X-Request-Id, exposes it in the MDC (key "requestId", printed by logging.pattern.level) and
+ * in the response header, and logs one INFO line per request. Runs before Spring Security so 401/403/429 are logged too.
+ * Logs only method, path (no query string), status and duration: never bodies, headers, tokens or emails.
+ */
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class RequestIdFilter extends OncePerRequestFilter {
+
+  static final String HEADER = "X-Request-Id";
+  static final String MDC_KEY = "requestId";
+  // An incoming id ends up in logs: accept only a short, harmless charset so it cannot forge log lines.
+  private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}");
+  private static final Logger log = LoggerFactory.getLogger(RequestIdFilter.class);
+
+  @Override
+  protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+      throws ServletException, IOException {
+    String incoming = request.getHeader(HEADER);
+    String id = incoming != null && SAFE_ID.matcher(incoming).matches() ? incoming : UUID.randomUUID().toString();
+    MDC.put(MDC_KEY, id);
+    response.setHeader(HEADER, id);
+    long start = System.nanoTime();
+    try {
+      chain.doFilter(request, response);
+    } finally {
+      String path = request.getRequestURI();
+      // ponytail: probes hit every few seconds, skipped to keep logs readable; remove the check to log them
+      if (!path.startsWith("/actuator/health")) {
+        log.info("{} {} -> {} in {} ms", request.getMethod(), path, response.getStatus(),
+            (System.nanoTime() - start) / 1_000_000);
+      }
+      MDC.remove(MDC_KEY);
+    }
+  }
+}
