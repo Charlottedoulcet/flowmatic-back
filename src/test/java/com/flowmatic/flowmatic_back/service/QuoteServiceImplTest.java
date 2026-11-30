@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Year;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -201,6 +202,45 @@ class QuoteServiceImplTest {
     void deleteQuote_signedOrPaid_throwsBadRequest(QuoteStatus status) {
         Quote quote = buildQuote();
         quote.setStatus(status);
+        stubFind(quote);
+
+        assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Un devis signé ou payé ne peut pas être supprimé");
+        verify(quoteRepository, never()).delete(quote);
+    }
+
+    @Test
+    void updateStatus_toSigned_setsSignedAt() {
+        Quote quote = buildQuote();
+        quote.setStatus(QuoteStatus.SENT);
+        stubFind(quote);
+        when(quoteRepository.save(quote)).thenReturn(quote);
+
+        quoteService.updateStatus(1L, QuoteStatus.SIGNED, "employe@test.com");
+
+        assertThat(quote.getSignedAt()).isNotNull();
+    }
+
+    @Test
+    void updateStatus_signedThenCancelled_keepsSignedAt() {
+        Quote quote = buildQuote();
+        quote.setStatus(QuoteStatus.SIGNED);
+        LocalDateTime signedAt = LocalDateTime.of(2026, 1, 1, 10, 0);
+        quote.setSignedAt(signedAt);
+        stubFind(quote);
+        when(quoteRepository.save(quote)).thenReturn(quote);
+
+        quoteService.updateStatus(1L, QuoteStatus.CANCELLED, "employe@test.com");
+
+        assertThat(quote.getSignedAt()).isEqualTo(signedAt);
+    }
+
+    @Test
+    void deleteQuote_cancelledAfterSigned_throwsBadRequest() {
+        Quote quote = buildQuote();
+        quote.setStatus(QuoteStatus.CANCELLED);
+        quote.setSignedAt(LocalDateTime.of(2026, 1, 1, 10, 0));
         stubFind(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))

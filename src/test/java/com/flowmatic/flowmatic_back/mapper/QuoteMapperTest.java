@@ -11,6 +11,8 @@ import com.flowmatic.flowmatic_back.dto.response.quote.QuoteListResponse;
 import com.flowmatic.flowmatic_back.entity.Agency;
 import com.flowmatic.flowmatic_back.entity.Quote;
 import com.flowmatic.flowmatic_back.entity.User;
+import com.flowmatic.flowmatic_back.dto.response.quote.QuoteResponse;
+import java.time.LocalDateTime;
 
 class QuoteMapperTest {
 
@@ -40,5 +42,15 @@ class QuoteMapperTest {
     QuoteListResponse response = mapper.toListResponse(quote);
 
     assertThat(response.getParticipantCount()).isEqualTo(4);
+  }
+
+  @Test
+  void responses_exposeSignedAt() {
+    Quote quote = new Quote();
+    LocalDateTime t = LocalDateTime.of(2026, 1, 1, 10, 0);
+    quote.setSignedAt(t);
+
+    assertThat(mapper.toListResponse(quote).getSignedAt()).isEqualTo(t);
+    assertThat(mapper.toResponse(quote).getSignedAt()).isEqualTo(t);
   }
 }

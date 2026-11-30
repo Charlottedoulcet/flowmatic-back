@@ -1,5 +1,6 @@
 package com.flowmatic.flowmatic_back.service;
 
+import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
 import java.util.Set;
@@ -61,6 +62,9 @@ public class QuoteServiceImpl implements QuoteService {
     Quote quote = findQuoteForAgency(quoteId, user.getAgency().getId());
     validateStatusTransition(quote.getStatus(), newStatus);
     quote.setStatus(newStatus);
+    if (newStatus == QuoteStatus.SIGNED) {
+      quote.setSignedAt(LocalDateTime.now());
+    }
     return quoteMapper.toListResponse(quoteRepository.save(quote));
   }
 
@@ -109,7 +113,8 @@ public class QuoteServiceImpl implements QuoteService {
   public void deleteQuote(Long id, String userEmail) {
     User user = findUserByEmail(userEmail);
     Quote quote = findQuoteForAgency(id, user.getAgency().getId());
-    if (quote.getStatus() == QuoteStatus.SIGNED || quote.getStatus() == QuoteStatus.PAID) {
+    if (quote.getStatus() == QuoteStatus.SIGNED || quote.getStatus() == QuoteStatus.PAID
+        || quote.getSignedAt() != null) {
       throw new BadRequestException("Un devis signé ou payé ne peut pas être supprimé");
     }
     quoteRepository.delete(quote);
