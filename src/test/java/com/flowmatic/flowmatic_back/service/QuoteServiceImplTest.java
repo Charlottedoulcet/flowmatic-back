@@ -275,4 +275,112 @@ class QuoteServiceImplTest {
         request.setPricePerPerson(new BigDecimal("1500.00"));
         return request;
     }
+
+    // ---------- search / stats ----------
+
+    @SuppressWarnings("unchecked")
+    private org.springframework.data.domain.Page<Quote> pageOf(int total) {
+        return new org.springframework.data.domain.PageImpl<>(java.util.List.of(new Quote()),
+                org.springframework.data.domain.PageRequest.of(0, 10), total);
+    }
+
+    @SuppressWarnings("unchecked")
+    private org.mockito.ArgumentCaptor<org.springframework.data.jpa.domain.Specification<Quote>> specCaptor() {
+        return org.mockito.ArgumentCaptor.forClass(org.springframework.data.jpa.domain.Specification.class);
+    }
+
+    @Test
+    void search_usesCallerAgencyNewestFirstAndReturnsPagedDto() {
+        var spec = specCaptor();
+        var pageable = org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+        when(quoteRepository.findAll(spec.capture(), pageable.capture())).thenReturn(pageOf(21));
+        com.flowmatic.flowmatic_back.dto.response.quote.QuoteListResponse dto = new com.flowmatic.flowmatic_back.dto.response.quote.QuoteListResponse();
+        when(quoteMapper.toListResponse(org.mockito.ArgumentMatchers.any(Quote.class))).thenReturn(dto);
+
+        var result = quoteService.search("employe@test.com", QuoteStatus.SENT, "paris", "all", 2, 10);
+
+        assertThat(result.content()).containsExactly(dto);
+        assertThat(result.page()).isEqualTo(0);
+        assertThat(result.size()).isEqualTo(10);
+        assertThat(result.totalElements()).isEqualTo(21);
+        assertThat(result.totalPages()).isEqualTo(3);
+        assertThat(pageable.getValue().getPageNumber()).isEqualTo(2);
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(10);
+        assertThat(pageable.getValue().getSort().toString()).isEqualTo("createdAt: DESC,id: DESC");
+        var probe = new com.flowmatic.flowmatic_back.repository.SpecProbe(spec.getValue());
+        verify(probe.cb).equal(probe.agencyId, 1L);
+        verify(probe.cb).equal(probe.status, QuoteStatus.SENT);
+        verify(probe.cb, never()).equal(org.mockito.ArgumentMatchers.eq(probe.createdById), org.mockito.ArgumentMatchers.any(Object.class));
+    }
+
+    @Test
+    void search_scopeMine_restrictsToCallerButStaysInAgency() {
+        var spec = specCaptor();
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+        when(quoteRepository.findAll(spec.capture(), org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(pageOf(1));
+
+        quoteService.search("employe@test.com", null, null, "mine", 0, 10);
+
+        var probe = new com.flowmatic.flowmatic_back.repository.SpecProbe(spec.getValue());
+        verify(probe.cb).equal(probe.agencyId, 1L);
+        verify(probe.cb).equal(probe.createdById, 10L);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "0,0", "-1,10", "0,51", "0,-5" })
+    void search_invalidPageOrSize_throwsFrenchBadRequest(int page, int size) {
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> quoteService.search("employe@test.com", null, null, "all", page, size))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("page");
+        verify(quoteRepository, never()).findAll(
+                org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Quote>>any(),
+                org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class));
+    }
+
+    @Test
+    void search_invalidScope_throwsFrenchBadRequest() {
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> quoteService.search("employe@test.com", null, null, "team", 0, 10))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Paramètre scope invalide : « mine » ou « all » attendu.");
+    }
+
+    @Test
+    void getStats_scopeAll_zeroFillsStatusesAndGroupsRevenueByCurrency() {
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+        when(quoteRepository.countByStatusForAgency(1L)).thenReturn(java.util.List.<Object[]>of(
+                new Object[] { QuoteStatus.PENDING, 2L }, new Object[] { QuoteStatus.PAID, 1L }));
+        when(quoteRepository.paidRevenueForAgency(1L)).thenReturn(java.util.List.<Object[]>of(
+                new Object[] { "EUR", new BigDecimal("300.00") }, new Object[] { null, new BigDecimal("50.00") },
+                new Object[] { "USD", new BigDecimal("10.00") }));
+
+        var stats = quoteService.getStats("employe@test.com", "all");
+
+        assertThat(stats.total()).isEqualTo(3);
+        assertThat(stats.countByStatus()).containsEntry(QuoteStatus.PENDING, 2L)
+                .containsEntry(QuoteStatus.PAID, 1L).containsEntry(QuoteStatus.SIGNED, 0L)
+                .hasSize(QuoteStatus.values().length);
+        // null currency falls back to the entity default (EUR) and is merged
+        assertThat(stats.revenueByCurrency()).containsEntry("EUR", new BigDecimal("350.00"))
+                .containsEntry("USD", new BigDecimal("10.00"));
+    }
+
+    @Test
+    void getStats_scopeMine_usesCreatorQueries() {
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+        when(quoteRepository.countByStatusForCreator(1L, 10L)).thenReturn(java.util.List.<Object[]>of(
+                new Object[] { QuoteStatus.SIGNED, 4L }));
+        when(quoteRepository.paidRevenueForCreator(1L, 10L)).thenReturn(java.util.List.of());
+
+        var stats = quoteService.getStats("employe@test.com", "mine");
+
+        assertThat(stats.total()).isEqualTo(4);
+        assertThat(stats.revenueByCurrency()).isEmpty();
+        verify(quoteRepository, never()).countByStatusForAgency(org.mockito.ArgumentMatchers.anyLong());
+    }
 }

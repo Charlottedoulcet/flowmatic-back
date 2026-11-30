@@ -1,6 +1,7 @@
 package com.flowmatic.flowmatic_back.security;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,6 +25,7 @@ import com.auth0.jwt.algorithms.Algorithm;
 import com.flowmatic.flowmatic_back.controller.AgencyController;
 import com.flowmatic.flowmatic_back.controller.QuoteController;
 import com.flowmatic.flowmatic_back.entity.User;
+import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
 import com.flowmatic.flowmatic_back.entity.enums.Role;
 import com.flowmatic.flowmatic_back.repository.UserRepository;
 import com.flowmatic.flowmatic_back.service.AgencyService;
@@ -60,7 +62,29 @@ class AuthenticatedEndpointsTest {
   void getQuotes_passesAuthenticatedEmailToService() throws Exception {
     mvc.perform(get("/api/quotes").header("Authorization", loginAs(Role.EMPLOYEE)))
         .andExpect(status().isOk());
-    verify(quoteService).getAllByAgency(eq("alice@x.com"));
+    verify(quoteService).search(eq("alice@x.com"), isNull(), isNull(), isNull(), eq(0), eq(10));
+  }
+
+  @Test
+  void getQuotes_forwardsFiltersAndPaging() throws Exception {
+    mvc.perform(get("/api/quotes?status=PAID&q=paris&scope=mine&page=2&size=25")
+        .header("Authorization", loginAs(Role.EMPLOYEE)))
+        .andExpect(status().isOk());
+    verify(quoteService).search(eq("alice@x.com"), eq(QuoteStatus.PAID), eq("paris"), eq("mine"), eq(2), eq(25));
+  }
+
+  @Test
+  void getQuotes_unknownStatus_is400InFrench() throws Exception {
+    mvc.perform(get("/api/quotes?status=BOGUS").header("Authorization", loginAs(Role.EMPLOYEE)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Paramètre invalide : status"));
+  }
+
+  @Test
+  void getStats_passesEmailAndScope() throws Exception {
+    mvc.perform(get("/api/quotes/stats?scope=mine").header("Authorization", loginAs(Role.EMPLOYEE)))
+        .andExpect(status().isOk());
+    verify(quoteService).getStats(eq("alice@x.com"), eq("mine"));
   }
 
   @Test
