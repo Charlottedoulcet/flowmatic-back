@@ -9,6 +9,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 import com.flowmatic.flowmatic_back.repository.UserRepository;
@@ -59,6 +60,8 @@ public class SecurityConfig {
             .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
             .requestMatchers("/error").permitAll()
             .requestMatchers("/actuator/health/**").permitAll()
+            // exactly one segment after /quotes/: the share token. Read-only, GET only.
+            .requestMatchers(HttpMethod.GET, "/api/public/quotes/*").permitAll()
             .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
             .requestMatchers("/api/quotes/**").hasAnyRole("EMPLOYEE")
             .requestMatchers("/api/users/**").hasRole("ADMIN")
@@ -70,6 +73,9 @@ public class SecurityConfig {
         .addFilterAfter(
             new JWTAuthorizationFilter(customAuthenticationManager, jwtTokenService, userRepository),
             JWTAuthenticationFilter.class)
+        // The page URL carries the share token: keep it out of the Referer sent to any third party.
+        .headers(headers -> headers.referrerPolicy(
+            referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
         .sessionManagement(session -> session
             .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .exceptionHandling(ex -> ex
