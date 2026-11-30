@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import com.flowmatic.flowmatic_back.dto.request.agency.AgencyUpdateRequest;
+import com.flowmatic.flowmatic_back.dto.request.quote.PaymentConditionRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteCreateRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteDayRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteSupplementRequest;
@@ -228,5 +229,49 @@ class QuoteRequestValidationTest {
     for (int i = 0; i < requests.size(); i++) {
       assertThat(invalidFields(requests.get(i))).containsExactly(expected.get(i));
     }
+  }
+
+  private static PaymentConditionRequest payment(String pct) {
+    PaymentConditionRequest p = new PaymentConditionRequest();
+    p.setDescription("Acompte");
+    p.setDueDateDescription("À la réservation");
+    p.setPercentage(new BigDecimal(pct));
+    return p;
+  }
+
+  @Test
+  void paymentPercentages_summingOver100_areRejected() {
+    QuoteCreateRequest r = valid();
+    r.setPaymentConditions(List.of(payment("60"), payment("40.01")));
+    assertThat(invalidFields(r)).containsExactly("paymentConditionPercentagesWithinHundred");
+    r.setPaymentConditions(List.of(payment("60"), payment("40")));
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  @Test
+  void duplicateDayNumbers_areRejected() {
+    QuoteCreateRequest r = valid();
+    r.setDays(List.of(day(1), day(2), day(1)));
+    assertThat(invalidFields(r)).containsExactly("dayNumbersUnique");
+    r.setDays(List.of(day(1), day(2)));
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  private static QuoteDayRequest day(int n) {
+    QuoteDayRequest d = new QuoteDayRequest();
+    d.setDayNumber(n);
+    d.setDate("Jour " + n);
+    d.setTitle("Titre");
+    return d;
+  }
+
+  @Test
+  void supplementPricePerPerson_mustNotBeNegative() {
+    QuoteSupplementRequest s = new QuoteSupplementRequest();
+    s.setDescription("Single");
+    s.setPricePerPerson(new BigDecimal("-0.01"));
+    assertThat(invalidFields(s)).containsExactly("pricePerPerson");
+    s.setPricePerPerson(BigDecimal.ZERO);
+    assertThat(validator.validate(s)).isEmpty();
   }
 }

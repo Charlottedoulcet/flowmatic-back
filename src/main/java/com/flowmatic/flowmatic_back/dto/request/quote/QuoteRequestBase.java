@@ -88,4 +88,28 @@ public abstract class QuoteRequestBase {
   public boolean isEndDateOnOrAfterStartDate() {
     return startDate == null || endDate == null || !endDate.isBefore(startDate);
   }
+
+  @JsonIgnore
+  @AssertTrue(message = "La somme des pourcentages des conditions de paiement ne peut pas dépasser 100")
+  public boolean isPaymentConditionPercentagesWithinHundred() {
+    if (paymentConditions == null) {
+      return true;
+    }
+    BigDecimal total = paymentConditions.stream()
+        .filter(p -> p != null && p.getPercentage() != null)
+        .map(PaymentConditionRequest::getPercentage)
+        .reduce(BigDecimal.ZERO, BigDecimal::add);
+    return total.compareTo(new BigDecimal("100")) <= 0;
+  }
+
+  @JsonIgnore
+  @AssertTrue(message = "Deux jours ne peuvent pas avoir le même numéro")
+  public boolean isDayNumbersUnique() {
+    if (days == null) {
+      return true;
+    }
+    List<Integer> numbers = days.stream().filter(d -> d != null && d.getDayNumber() != null)
+        .map(QuoteDayRequest::getDayNumber).toList();
+    return numbers.size() == new java.util.HashSet<>(numbers).size();
+  }
 }

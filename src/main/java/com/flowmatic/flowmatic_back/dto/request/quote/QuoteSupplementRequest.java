@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -18,6 +19,7 @@ public class QuoteSupplementRequest {
   private String description;
 
   @DecimalMax(value = "99999999.99", message = "Le prix par personne ne peut pas dépasser 99 999 999,99")
+  @DecimalMin(value = "0", message = "Le prix par personne ne peut pas être négatif")
   private BigDecimal pricePerPerson;
 
   @DecimalMax(value = "99999999.99", message = "Le prix total ne peut pas dépasser 99 999 999,99")

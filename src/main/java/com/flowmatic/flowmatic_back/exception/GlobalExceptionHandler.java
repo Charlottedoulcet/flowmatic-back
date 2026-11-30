@@ -160,7 +160,12 @@ public class GlobalExceptionHandler {
 
   /** Class-level @AssertTrue rules surface as a getter name; show the request field instead. */
   private static String publicFieldName(String field) {
-    return "endDateOnOrAfterStartDate".equals(field) ? "endDate" : field;
+    return switch (field) {
+      case "endDateOnOrAfterStartDate" -> "endDate";
+      case "paymentConditionPercentagesWithinHundred" -> "paymentConditions";
+      case "dayNumbersUnique" -> "days";
+      default -> field;
+    };
   }
 
   @ExceptionHandler(Exception.class)
