@@ -74,6 +74,15 @@ class ActuatorHealthTest {
   }
 
   @Test
+  void cors_exposesRequestIdAndAuthorization_toBrowserJs() throws Exception {
+    mvc.perform(get("/actuator/health").header("Origin", "http://localhost:5173"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Access-Control-Expose-Headers",
+            org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.containsString("X-Request-Id"),
+                org.hamcrest.Matchers.containsString("Authorization"))));
+  }
+
+  @Test
   void otherActuatorEndpoints_areNotReachable() throws Exception {
     // unauthenticated: security answers 401 before anything is served
     mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
