@@ -72,7 +72,10 @@ public class SecurityConfig {
             .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .exceptionHandling(ex -> ex
             .authenticationEntryPoint((request, response, authException) ->
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized")));
+                ErrorJson.write(response, HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized",
+                    "Authentification requise"))
+            .accessDeniedHandler((request, response, accessDenied) ->
+                ErrorJson.write(response, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Accès refusé")));
 
     return http.build();
   }

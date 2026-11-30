@@ -12,6 +12,7 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.flowmatic.flowmatic_back.repository.UserRepository;
+import com.flowmatic.flowmatic_back.security.ErrorJson;
 import com.flowmatic.flowmatic_back.security.JwtTokenService;
 import com.flowmatic.flowmatic_back.security.UserDetail;
 
@@ -66,7 +67,7 @@ public class JWTAuthorizationFilter extends BasicAuthenticationFilter {
       // NumberFormatException (non-numeric subject) is an IllegalArgumentException. Never log the token.
       log.debug("Rejected bearer token: {}", e.getClass().getSimpleName());
       SecurityContextHolder.clearContext();
-      response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token invalide ou expiré");
+      ErrorJson.write(response, HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized", "Token invalide ou expiré");
       return;
     }
 

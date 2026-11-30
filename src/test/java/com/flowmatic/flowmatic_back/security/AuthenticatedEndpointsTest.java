@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.HashSet;
@@ -67,5 +68,35 @@ class AuthenticatedEndpointsTest {
     mvc.perform(get("/api/agency").header("Authorization", loginAs(Role.EMPLOYEE)))
         .andExpect(status().isOk());
     verify(agencyService).getAgency(eq("alice@x.com"));
+  }
+
+  @Test
+  void noToken_is401WithStandardErrorJson() throws Exception {
+    mvc.perform(get("/api/quotes"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.status").value(401))
+        .andExpect(jsonPath("$.error").value("Unauthorized"))
+        .andExpect(jsonPath("$.message").exists())
+        .andExpect(jsonPath("$.timestamp").exists());
+  }
+
+  @Test
+  void invalidToken_is401WithStandardErrorJson() throws Exception {
+    when(jwtTokenService.verify("bad")).thenThrow(new com.auth0.jwt.exceptions.JWTDecodeException("x"));
+    mvc.perform(get("/api/quotes").header("Authorization", "Bearer bad"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.status").value(401))
+        .andExpect(jsonPath("$.message").exists())
+        .andExpect(jsonPath("$.timestamp").exists());
+  }
+
+  @Test
+  void missingRole_is403WithStandardErrorJson() throws Exception {
+    mvc.perform(get("/api/users").header("Authorization", loginAs(Role.EMPLOYEE)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.status").value(403))
+        .andExpect(jsonPath("$.error").value("Forbidden"))
+        .andExpect(jsonPath("$.message").exists())
+        .andExpect(jsonPath("$.timestamp").exists());
   }
 }

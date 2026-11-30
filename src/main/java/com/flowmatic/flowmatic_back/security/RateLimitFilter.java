@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -117,11 +116,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
       allowed &= rule.limiter().tryAcquire(rule.keyFn().apply(effective));
     }
     if (!allowed) {
-      response.setStatus(429);
-      response.setContentType("application/json;charset=UTF-8");
-      response.getWriter().write("{\"status\":429,\"error\":\"Too Many Requests\","
-          + "\"message\":\"Trop de tentatives. Réessayez plus tard.\",\"timestamp\":\""
-          + LocalDateTime.now() + "\"}");
+      ErrorJson.write(response, 429, "Too Many Requests", "Trop de tentatives. Réessayez plus tard.");
       return;
     }
     chain.doFilter(effective, response);
