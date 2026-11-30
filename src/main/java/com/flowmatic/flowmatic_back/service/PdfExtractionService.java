@@ -7,20 +7,27 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowmatic.flowmatic_back.dto.response.quote.ExtractionResponse;
+import com.flowmatic.flowmatic_back.exception.BadRequestException;
 import com.flowmatic.flowmatic_back.exception.ExtractionFailedException;
 
 @Service
 public class PdfExtractionService {
+
+  private static final Logger log = LoggerFactory.getLogger(PdfExtractionService.class);
+  private static final String GENERIC_FAILURE = "L'extraction du PDF a échoué. Veuillez réessayer.";
 
   private final RestClient restClient;
   private final ObjectMapper objectMapper;
@@ -42,14 +49,17 @@ public class PdfExtractionService {
 
   public ExtractionResponse extractFromPdf(MultipartFile file) {
     if (!"application/pdf".equals(file.getContentType())) {
-      throw new ExtractionFailedException("Seuls les fichiers PDF sont acceptés");
+      throw new BadRequestException("Seuls les fichiers PDF sont acceptés");
     }
     if (file.getSize() > MAX_PDF_SIZE_BYTES) {
-      throw new ExtractionFailedException("Le fichier PDF ne doit pas dépasser 10 Mo");
+      throw new BadRequestException("Le fichier PDF ne doit pas dépasser 10 Mo");
     }
 
     try {
       byte[] pdfBytes = file.getBytes();
+      if (!isPdf(pdfBytes)) {
+        throw new BadRequestException("Le fichier n'est pas un PDF valide");
+      }
       String base64Pdf = Base64.getEncoder().encodeToString(pdfBytes);
 
       String prompt = new ClassPathResource("prompts/extraction-prompt.txt")
@@ -77,22 +87,46 @@ public class PdfExtractionService {
           .retrieve()
           .body(String.class);
 
-      JsonNode responseNode = objectMapper.readTree(rawResponse);
-      String extractedText = responseNode
-          .path("content")
-          .get(0)
-          .path("text")
-          .asText();
+      return parseResponse(rawResponse);
 
-      String cleanJson = extractedText.trim();
-      if (cleanJson.startsWith("```")) {
-        cleanJson = cleanJson.replaceAll("^```json\\s*", "").replaceAll("\\s*```$", "");
+    } catch (IOException | RestClientException e) {
+      log.warn("PDF extraction call failed: {}", e.getMessage());
+      throw new ExtractionFailedException(GENERIC_FAILURE, e);
+    }
+  }
+
+  static boolean isPdf(byte[] bytes) {
+    return bytes.length >= 5 && bytes[0] == '%' && bytes[1] == 'P' && bytes[2] == 'D' && bytes[3] == 'F'
+        && bytes[4] == '-';
+  }
+
+  /** Extracts the JSON object from model output, tolerating code fences and surrounding prose. */
+  static String stripFences(String text) {
+    String t = text.trim();
+    int start = t.indexOf('{');
+    int end = t.lastIndexOf('}');
+    return start >= 0 && end > start ? t.substring(start, end + 1) : t;
+  }
+
+  ExtractionResponse parseResponse(String rawResponse) {
+    try {
+      if (rawResponse == null) {
+        throw new ExtractionFailedException(GENERIC_FAILURE);
       }
-
-      return objectMapper.readValue(cleanJson, ExtractionResponse.class);
-
+      JsonNode root = objectMapper.readTree(rawResponse);
+      JsonNode text = root.path("content").path(0).path("text");
+      if (!text.isTextual()) {
+        log.warn("Anthropic response has no text content");
+        throw new ExtractionFailedException(GENERIC_FAILURE);
+      }
+      if ("max_tokens".equals(root.path("stop_reason").asText())) {
+        log.warn("Anthropic response truncated (max_tokens)");
+        throw new ExtractionFailedException("Le PDF est trop long pour être analysé en une fois.");
+      }
+      return objectMapper.readValue(stripFences(text.asText()), ExtractionResponse.class);
     } catch (IOException e) {
-      throw new ExtractionFailedException("Échec de l'extraction PDF : " + e.getMessage());
+      log.warn("Could not parse extraction output: {}", e.getClass().getSimpleName());
+      throw new ExtractionFailedException(GENERIC_FAILURE, e);
     }
   }
 }
