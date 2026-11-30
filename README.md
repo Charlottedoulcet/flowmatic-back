@@ -36,7 +36,7 @@ The API is consumed by a React frontend ([see Frontend readme](./readme_front.md
 - 👥 **Role-based access control** — ADMIN and EMPLOYEE roles with protected endpoints
 - 📝 **Quote CRUD** — create, list, update, delete and change status on travel quotes
 - 🤖 **PDF extraction** — upload a PDF and extract structured quote data via the Claude AI API (Sonnet 4.6)
-- 🔄 **Quote status lifecycle** — PENDING → SENT → SIGNED → PAID / CANCELLED
+- 🔄 **Quote status lifecycle** — PENDING → SENT|CANCELLED, SENT → SIGNED|CANCELLED, SIGNED → PAID|CANCELLED; only PENDING/SENT quotes are editable; signed or paid quotes cannot be deleted
 - 👤 **Employee management** — ADMIN can create and manage agency employees
 - 🏢 **Agency settings** — logo (Cloudinary), brand colors, terms & conditions
 - 🖼️ **Image search** — Unsplash integration for cover images
@@ -165,6 +165,19 @@ src/main/java/com/flowmatic/flowmatic_back/
 
 ---
 
+## 🐳 Run everything with Docker (recommended)
+
+The Docker Compose stack (Postgres + back + front) lives in the separate **`flowmatic-infra`** repository.
+Clone it next to `flowmatic-back` and `flowmatic-front`, copy `.env.example` to `.env`, then:
+
+```bash
+docker compose up --build
+```
+
+Front: `http://localhost:5173` · API: `http://localhost:8080`. The manual setup below still works.
+
+---
+
 ## 🚀 Installation & Setup
 
 ### Prerequisites
@@ -226,6 +239,17 @@ API available at `http://localhost:8080`.
 
 ---
 
+## 🔐 Authentication contract
+
+- `POST /api/auth/login` returns the **raw** JWT in `token` (no `Bearer ` prefix). Clients send `Authorization: Bearer <token>`.
+- The JWT subject is the **user id**; roles are reloaded from the database on every request.
+- Emails are trimmed and lowercased on write; lookups are case-insensitive.
+- Passwords: 8 to 72 characters.
+- In-memory rate limits (per instance): register 5/min/IP, login 10/min per IP+email and 30/min per IP, PDF extraction 10/h per user. Responses are 429 with `Retry-After`.
+- Validation errors are `{status, error, message, timestamp}` with French messages.
+
+---
+
 ## 🗄️ Data Model
 
 <details>
@@ -273,6 +297,7 @@ API available at `http://localhost:8080`.
 | pricePerPerson   | DECIMAL   | Price per person                       |
 | currency         | VARCHAR   | ISO currency code (default: EUR)       |
 | status           | ENUM      | PENDING, SENT, SIGNED, PAID, CANCELLED |
+| signed_at        | TIMESTAMP | Set the first time the quote is SIGNED; a quote with a value can never be deleted |
 | coverImageUrl    | VARCHAR   | Cover image URL                        |
 | travelWishes     | TEXT      | Client travel preferences              |
 
