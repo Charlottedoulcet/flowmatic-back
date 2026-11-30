@@ -73,10 +73,15 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
     String message = ex.getBindingResult().getFieldErrors().stream()
-        .map(err -> err.getField() + ": " + err.getDefaultMessage())
+        .map(err -> publicFieldName(err.getField()) + ": " + err.getDefaultMessage())
         .reduce("", (a, b) -> a.isEmpty() ? b : a + ", " + b);
     return ResponseEntity.status(HttpStatus.BAD_REQUEST)
         .body(buildError(400, "Validation Error", message));
+  }
+
+  /** Class-level @AssertTrue rules surface as a getter name; show the request field instead. */
+  private static String publicFieldName(String field) {
+    return "endDateOnOrAfterStartDate".equals(field) ? "endDate" : field;
   }
 
   @ExceptionHandler(Exception.class)

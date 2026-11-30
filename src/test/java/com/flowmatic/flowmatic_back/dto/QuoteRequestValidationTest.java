@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.flowmatic.flowmatic_back.dto.request.agency.AgencyUpdateRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteCreateRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteDayRequest;
+import com.flowmatic.flowmatic_back.dto.request.quote.QuoteSupplementRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteUpdateRequest;
 
 import jakarta.validation.ConstraintViolation;
@@ -171,5 +172,46 @@ class QuoteRequestValidationTest {
     Set<ConstraintViolation<AgencyUpdateRequest>> v = validator.validate(r);
     assertThat(v).extracting(c -> c.getPropertyPath().toString())
         .containsExactlyInAnyOrder("logoUrl", "primaryColor", "secondaryColor", "termsAndConditions");
+  }
+
+  @Test
+  void coverImageUrl_emptyOrNull_isAccepted() {
+    QuoteCreateRequest r = valid();
+    r.setCoverImageUrl("");
+    assertThat(validator.validate(r)).isEmpty();
+    r.setCoverImageUrl(null);
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  @Test
+  void agency_emptyOrNullLogoUrl_isAccepted() {
+    AgencyUpdateRequest r = new AgencyUpdateRequest();
+    r.setLogoUrl("");
+    assertThat(validator.validate(r)).isEmpty();
+    r.setLogoUrl(null);
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  @Test
+  void currency_mustBe3UppercaseLetters() {
+    QuoteCreateRequest r = valid();
+    for (String bad : new String[] { "", "eu", "eur", "E1R" }) {
+      r.setCurrency(bad);
+      assertThat(invalidFields(r)).contains("currency");
+    }
+  }
+
+  @Test
+  void supplementCurrency_nullOk_butEmptyOrMalformedRejected() {
+    QuoteSupplementRequest s = new QuoteSupplementRequest();
+    s.setDescription("Chambre single");
+    s.setCurrency(null);
+    assertThat(validator.validate(s)).isEmpty();
+    s.setCurrency("USD");
+    assertThat(validator.validate(s)).isEmpty();
+    s.setCurrency("");
+    assertThat(invalidFields(s)).contains("currency");
+    s.setCurrency("us");
+    assertThat(invalidFields(s)).contains("currency");
   }
 }

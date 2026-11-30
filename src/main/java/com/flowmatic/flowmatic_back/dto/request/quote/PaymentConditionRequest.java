@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 public class PaymentConditionRequest {
 
   @NotBlank(message = "La desription est obligatoire")
-  @Size(max = 500)
+  @Size(max = 500, message = "La description ne peut pas dépasser 500 caractères")
   private String description;
 
   @NotNull(message = "Le pourcentage est obligatoire")
@@ -24,7 +24,7 @@ public class PaymentConditionRequest {
   private BigDecimal percentage;
 
   @NotBlank(message = "La date d'échéance est obligatoire")
-  @Size(max = 255)
+  @Size(max = 255, message = "La date d'échéance ne peut pas dépasser 255 caractères")
   private String dueDateDescription;
 
 }
