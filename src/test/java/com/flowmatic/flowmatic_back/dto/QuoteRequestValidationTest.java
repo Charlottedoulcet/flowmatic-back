@@ -1,0 +1,217 @@
+package com.flowmatic.flowmatic_back.dto;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import com.flowmatic.flowmatic_back.dto.request.agency.AgencyUpdateRequest;
+import com.flowmatic.flowmatic_back.dto.request.quote.QuoteCreateRequest;
+import com.flowmatic.flowmatic_back.dto.request.quote.QuoteDayRequest;
+import com.flowmatic.flowmatic_back.dto.request.quote.QuoteSupplementRequest;
+import com.flowmatic.flowmatic_back.dto.request.quote.QuoteUpdateRequest;
+
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
+
+class QuoteRequestValidationTest {
+
+  private static ValidatorFactory factory;
+  private static Validator validator;
+
+  @BeforeAll
+  static void init() {
+    factory = Validation.buildDefaultValidatorFactory();
+    validator = factory.getValidator();
+  }
+
+  @AfterAll
+  static void close() {
+    factory.close();
+  }
+
+  private static <T> Set<String> invalidFields(T bean) {
+    return validator.validate(bean).stream()
+        .map(v -> v.getPropertyPath().toString())
+        .collect(Collectors.toSet());
+  }
+
+  private static QuoteCreateRequest valid() {
+    QuoteCreateRequest r = new QuoteCreateRequest();
+    r.setTitle("Voyage");
+    r.setClientName("Marie");
+    r.setParticipantCount(2);
+    r.setDestination("Lisbonne");
+    r.setStartDate(LocalDate.of(2026, 6, 1));
+    r.setEndDate(LocalDate.of(2026, 6, 10));
+    r.setPricePerPerson(new BigDecimal("100"));
+    return r;
+  }
+
+  @Test
+  void validRequest_hasNoViolation() {
+    assertThat(validator.validate(valid())).isEmpty();
+  }
+
+  @Test
+  void tooLongTitle_isRejected() {
+    QuoteCreateRequest r = valid();
+    r.setTitle("x".repeat(256));
+    assertThat(invalidFields(r)).contains("title");
+  }
+
+  @Test
+  void invalidClientEmail_isRejected() {
+    QuoteCreateRequest r = valid();
+    r.setClientEmail("not-an-email");
+    assertThat(invalidFields(r)).contains("clientEmail");
+  }
+
+  @Test
+  void explicitNullCurrency_isRejected() {
+    QuoteCreateRequest r = valid();
+    r.setCurrency(null);
+    assertThat(invalidFields(r)).contains("currency");
+  }
+
+  @Test
+  void currencyLongerThan3_isRejected() {
+    QuoteCreateRequest r = valid();
+    r.setCurrency("EURO");
+    assertThat(invalidFields(r)).contains("currency");
+  }
+
+  @Test
+  void endBeforeStart_isRejected() {
+    QuoteCreateRequest r = valid();
+    r.setEndDate(LocalDate.of(2026, 5, 31));
+    assertThat(invalidFields(r)).contains("endDateOnOrAfterStartDate");
+  }
+
+  @Test
+  void sameDayTrip_isAccepted() {
+    QuoteCreateRequest r = valid();
+    r.setEndDate(r.getStartDate());
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  @Test
+  void coverImageUrl_mustBeHttps() {
+    QuoteCreateRequest r = valid();
+    r.setCoverImageUrl("http://example.com/a.jpg");
+    assertThat(invalidFields(r)).contains("coverImageUrl");
+    r.setCoverImageUrl("javascript:alert(1)");
+    assertThat(invalidFields(r)).contains("coverImageUrl");
+    r.setCoverImageUrl("https://example.com/a.jpg");
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  @Test
+  void childListsOver60_areRejected() {
+    QuoteCreateRequest r = valid();
+    QuoteDayRequest day = new QuoteDayRequest();
+    day.setDayNumber(1);
+    day.setDate("Jour 1");
+    day.setTitle("Arrivee");
+    r.setDays(Collections.nCopies(61, day));
+    assertThat(invalidFields(r)).contains("days");
+  }
+
+  @Test
+  void childFieldTooLong_isRejected() {
+    QuoteCreateRequest r = valid();
+    QuoteDayRequest day = new QuoteDayRequest();
+    day.setDayNumber(1);
+    day.setDate("Jour 1");
+    day.setTitle("x".repeat(256));
+    r.setDays(List.of(day));
+    assertThat(invalidFields(r)).contains("days[0].title");
+  }
+
+  @Test
+  void updateRequest_sharesTheSameRules() {
+    QuoteUpdateRequest r = new QuoteUpdateRequest();
+    r.setTitle("Voyage");
+    r.setClientName("Marie");
+    r.setParticipantCount(2);
+    r.setDestination("Lisbonne");
+    r.setStartDate(LocalDate.of(2026, 6, 10));
+    r.setEndDate(LocalDate.of(2026, 6, 1));
+    r.setPricePerPerson(BigDecimal.TEN);
+    r.setCurrency(null);
+    assertThat(invalidFields(r)).contains("currency", "endDateOnOrAfterStartDate");
+  }
+
+  @Test
+  void agency_validValuesPass() {
+    AgencyUpdateRequest r = new AgencyUpdateRequest();
+    r.setLogoUrl("https://res.cloudinary.com/x/logo.png");
+    r.setPrimaryColor("#1A2b3C");
+    r.setSecondaryColor("#000000");
+    r.setTermsAndConditions("CGV");
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  @Test
+  void agency_badColorsLogoAndTermsAreRejected() {
+    AgencyUpdateRequest r = new AgencyUpdateRequest();
+    r.setLogoUrl("http://insecure/logo.png");
+    r.setPrimaryColor("red");
+    r.setSecondaryColor("#12345");
+    r.setTermsAndConditions("x".repeat(20_001));
+    Set<ConstraintViolation<AgencyUpdateRequest>> v = validator.validate(r);
+    assertThat(v).extracting(c -> c.getPropertyPath().toString())
+        .containsExactlyInAnyOrder("logoUrl", "primaryColor", "secondaryColor", "termsAndConditions");
+  }
+
+  @Test
+  void coverImageUrl_emptyOrNull_isAccepted() {
+    QuoteCreateRequest r = valid();
+    r.setCoverImageUrl("");
+    assertThat(validator.validate(r)).isEmpty();
+    r.setCoverImageUrl(null);
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  @Test
+  void agency_emptyOrNullLogoUrl_isAccepted() {
+    AgencyUpdateRequest r = new AgencyUpdateRequest();
+    r.setLogoUrl("");
+    assertThat(validator.validate(r)).isEmpty();
+    r.setLogoUrl(null);
+    assertThat(validator.validate(r)).isEmpty();
+  }
+
+  @Test
+  void currency_mustBe3UppercaseLetters() {
+    QuoteCreateRequest r = valid();
+    for (String bad : new String[] { "", "eu", "eur", "E1R" }) {
+      r.setCurrency(bad);
+      assertThat(invalidFields(r)).contains("currency");
+    }
+  }
+
+  @Test
+  void supplementCurrency_nullOk_butEmptyOrMalformedRejected() {
+    QuoteSupplementRequest s = new QuoteSupplementRequest();
+    s.setDescription("Chambre single");
+    s.setCurrency(null);
+    assertThat(validator.validate(s)).isEmpty();
+    s.setCurrency("USD");
+    assertThat(validator.validate(s)).isEmpty();
+    s.setCurrency("");
+    assertThat(invalidFields(s)).contains("currency");
+    s.setCurrency("us");
+    assertThat(invalidFields(s)).contains("currency");
+  }
+}

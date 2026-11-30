@@ -101,6 +101,10 @@ public class Quote {
   @OneToMany(mappedBy = "quote", cascade = CascadeType.ALL, orphanRemoval = true)
   private List<QuoteAccommodation> accommodations = new ArrayList<>();
 
+  /** Set the first time the quote is signed, never cleared (a once-signed quote is never deletable). */
+  @Column(name = "signed_at")
+  private LocalDateTime signedAt;
+
   @Column(name = "created_at")
   private LocalDateTime createdAt;
 

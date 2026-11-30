@@ -1,6 +1,7 @@
 package com.flowmatic.flowmatic_back.dto.response.quote;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
 
@@ -19,6 +20,7 @@ public class QuoteListResponse {
   private Integer participantCount;
   private BigDecimal pricePerPerson;
   private QuoteStatus status;
+  private LocalDateTime signedAt;
   private Long createdById;
   private String createdBy;
 
