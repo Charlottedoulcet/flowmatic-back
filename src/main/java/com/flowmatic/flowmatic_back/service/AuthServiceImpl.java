@@ -64,7 +64,7 @@ public class AuthServiceImpl implements AuthService {
         .map(role -> "ROLE_" + role.name())
         .collect(Collectors.toSet());
 
-    String token = jwtTokenService.createToken(user.getEmail(), user.getId(), agency.getId(), roles);
+    String token = jwtTokenService.createToken(user.getId(), agency.getId(), roles);
 
     return new AuthResponse("Bearer " + token, user.getId(), agency.getId(),
         user.getFirstName(), user.getLastName(), roles);

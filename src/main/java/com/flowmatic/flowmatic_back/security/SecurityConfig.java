@@ -1,6 +1,5 @@
 package com.flowmatic.flowmatic_back.security;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -12,6 +11,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
+import com.flowmatic.flowmatic_back.repository.UserRepository;
 import com.flowmatic.flowmatic_back.security.filter.JWTAuthenticationFilter;
 import com.flowmatic.flowmatic_back.security.filter.JWTAuthorizationFilter;
 
@@ -27,13 +27,12 @@ public class SecurityConfig {
   private final CustomAuthenticationManager customAuthenticationManager;
   private final CorsConfigurationSource corsConfigurationSource;
   private final JwtTokenService jwtTokenService;
-
-  @Value("${jwt.secret}")
-  private String jwtSecret;
+  private final UserRepository userRepository;
 
   public SecurityConfig(CustomAuthenticationManager customAuthenticationManager,
       CorsConfigurationSource corsConfigurationSource,
-      JwtTokenService jwtTokenService) {
+      JwtTokenService jwtTokenService, UserRepository userRepository) {
+    this.userRepository = userRepository;
     this.customAuthenticationManager = customAuthenticationManager;
     this.corsConfigurationSource = corsConfigurationSource;
     this.jwtTokenService = jwtTokenService;
@@ -66,7 +65,7 @@ public class SecurityConfig {
             .anyRequest().authenticated())
         .addFilter(authenticationFilter)
         .addFilterAfter(
-            new JWTAuthorizationFilter(customAuthenticationManager, jwtSecret),
+            new JWTAuthorizationFilter(customAuthenticationManager, jwtTokenService, userRepository),
             JWTAuthenticationFilter.class)
         .sessionManagement(session -> session
             .sessionCreationPolicy(SessionCreationPolicy.STATELESS))

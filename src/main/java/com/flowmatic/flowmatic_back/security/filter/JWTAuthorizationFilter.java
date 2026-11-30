@@ -1,22 +1,19 @@
 package com.flowmatic.flowmatic_back.security.filter;
 
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.List;
-import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
-import com.auth0.jwt.JWT;
-import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.flowmatic.flowmatic_back.repository.UserRepository;
+import com.flowmatic.flowmatic_back.security.JwtTokenService;
+import com.flowmatic.flowmatic_back.security.UserDetail;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -25,11 +22,16 @@ import jakarta.servlet.http.HttpServletResponse;
 
 public class JWTAuthorizationFilter extends BasicAuthenticationFilter {
 
-  private final String jwtSecret;
+  private static final Logger log = LoggerFactory.getLogger(JWTAuthorizationFilter.class);
 
-  public JWTAuthorizationFilter(AuthenticationManager authenticationManager, String jwtSecret) {
+  private final JwtTokenService jwtTokenService;
+  private final UserRepository userRepository;
+
+  public JWTAuthorizationFilter(AuthenticationManager authenticationManager,
+      JwtTokenService jwtTokenService, UserRepository userRepository) {
     super(authenticationManager);
-    this.jwtSecret = jwtSecret;
+    this.jwtTokenService = jwtTokenService;
+    this.userRepository = userRepository;
   }
 
   @Override
@@ -43,30 +45,31 @@ public class JWTAuthorizationFilter extends BasicAuthenticationFilter {
       return;
     }
 
-    String token = header.replace("Bearer ", "");
-
     try {
+      DecodedJWT jwt = jwtTokenService.verify(header.substring("Bearer ".length()));
 
-      DecodedJWT decodedJWT = JWT.require(Algorithm.HMAC256(jwtSecret))
-          .build()
-          .verify(token);
+      if (jwt.getClaim("roles").isMissing()) {
+        throw new IllegalArgumentException("missing roles claim");
+      }
 
-      String username = decodedJWT.getSubject();
+      // Reload the user on every request: a deleted or demoted user loses access immediately,
+      // and the roles come from the database, never from the token.
+      // ponytail: one lookup per request; add a short-lived cache if it ever shows up in profiling.
+      UserDetail user = userRepository.findById(Long.parseLong(jwt.getSubject()))
+          .map(UserDetail::new)
+          .orElseThrow(() -> new IllegalArgumentException("unknown user"));
 
-      String rolesString = decodedJWT.getClaim("roles").asString();
-      List<GrantedAuthority> authorities = Arrays.stream(rolesString.split(","))
-          .map(SimpleGrantedAuthority::new)
-          .collect(Collectors.toList());
+      SecurityContextHolder.getContext().setAuthentication(
+          new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
 
-      Authentication authentication = new UsernamePasswordAuthenticationToken(username, null, authorities);
-
-      SecurityContextHolder.getContext().setAuthentication(authentication);
-
-      chain.doFilter(request, response);
-
-    } catch (JWTVerificationException e) {
+    } catch (JWTVerificationException | IllegalArgumentException e) {
+      // NumberFormatException (non-numeric subject) is an IllegalArgumentException. Never log the token.
+      log.debug("Rejected bearer token: {}", e.getClass().getSimpleName());
+      SecurityContextHolder.clearContext();
       response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token invalide ou expiré");
+      return;
     }
-  }
 
+    chain.doFilter(request, response);
+  }
 }

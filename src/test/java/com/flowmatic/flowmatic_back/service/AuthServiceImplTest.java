@@ -67,7 +67,7 @@ class AuthServiceImplTest {
         when(agencyRepository.save(any(Agency.class))).thenReturn(savedAgency);
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$hash");
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
-        when(jwtTokenService.createToken(anyString(), anyLong(), anyLong(), anySet()))
+        when(jwtTokenService.createToken(anyLong(), anyLong(), anySet()))
                 .thenReturn("jwt.token.here");
 
         AuthResponse response = authService.register(request);
@@ -124,7 +124,7 @@ class AuthServiceImplTest {
         when(agencyRepository.save(any(Agency.class))).thenReturn(savedAgency);
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$hashed");
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
-        when(jwtTokenService.createToken(anyString(), anyLong(), anyLong(), anySet())).thenReturn("token");
+        when(jwtTokenService.createToken(anyLong(), anyLong(), anySet())).thenReturn("token");
 
         authService.register(request);
 
