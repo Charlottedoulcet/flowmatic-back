@@ -1,5 +1,9 @@
 package com.flowmatic.flowmatic_back.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -31,6 +35,7 @@ import com.flowmatic.flowmatic_back.service.QuoteService;
 import jakarta.validation.Valid;
 
 @RestController
+@Tag(name = "Quotes")
 @RequestMapping("/api/quotes")
 public class QuoteController {
 
@@ -44,6 +49,11 @@ public class QuoteController {
 
   @GetMapping
   @PreAuthorize("hasRole('EMPLOYEE')")
+  @Operation(summary = "List the agency quotes")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OK"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "403", description = "Role not allowed") })
   public ResponseEntity<List<QuoteListResponse>> getAllQuotes(Authentication auth) {
 
     return ResponseEntity.ok(quoteService.getAllByAgency(auth.getName()));
@@ -51,6 +61,13 @@ public class QuoteController {
 
   @PatchMapping("/{id}/status")
   @PreAuthorize("hasRole('EMPLOYEE')")
+  @Operation(summary = "Change a quote status")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OK"),
+      @ApiResponse(responseCode = "400", description = "Invalid request"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "403", description = "Role not allowed"),
+      @ApiResponse(responseCode = "404", description = "Not found") })
   public ResponseEntity<QuoteListResponse> updateStatus(
       @PathVariable Long id,
       @Valid @RequestBody StatusUpdateRequest request,
@@ -61,6 +78,12 @@ public class QuoteController {
 
   @PostMapping
   @PreAuthorize("hasRole('EMPLOYEE')")
+  @Operation(summary = "Create a quote")
+  @ApiResponses({
+      @ApiResponse(responseCode = "201", description = "Created"),
+      @ApiResponse(responseCode = "400", description = "Invalid request"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "403", description = "Role not allowed") })
   public ResponseEntity<QuoteResponse> createQuote(
       @Valid @RequestBody QuoteCreateRequest request,
       Authentication auth) {
@@ -72,6 +95,12 @@ public class QuoteController {
 
   @GetMapping("/{id}")
   @PreAuthorize("hasRole('EMPLOYEE')")
+  @Operation(summary = "Get a quote")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OK"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "403", description = "Role not allowed"),
+      @ApiResponse(responseCode = "404", description = "Not found") })
   public ResponseEntity<QuoteResponse> getQuoteById(
       @PathVariable Long id,
       Authentication auth) {
@@ -81,6 +110,13 @@ public class QuoteController {
 
   @PutMapping("/{id}")
   @PreAuthorize("hasRole('EMPLOYEE')")
+  @Operation(summary = "Update a quote")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OK"),
+      @ApiResponse(responseCode = "400", description = "Invalid request"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "403", description = "Role not allowed"),
+      @ApiResponse(responseCode = "404", description = "Not found") })
   public ResponseEntity<QuoteResponse> updateQuote(
       @PathVariable Long id,
       @Valid @RequestBody QuoteUpdateRequest request,
@@ -91,6 +127,13 @@ public class QuoteController {
 
   @DeleteMapping("/{id}")
   @PreAuthorize("hasRole('EMPLOYEE')")
+  @Operation(summary = "Delete a quote")
+  @ApiResponses({
+      @ApiResponse(responseCode = "204", description = "Deleted"),
+      @ApiResponse(responseCode = "400", description = "Signed or paid quote cannot be deleted"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "403", description = "Role not allowed"),
+      @ApiResponse(responseCode = "404", description = "Not found") })
   public ResponseEntity<Void> deleteQuote(
       @PathVariable Long id,
       Authentication auth) {
@@ -101,6 +144,15 @@ public class QuoteController {
 
   @PostMapping(value = "/extract", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @PreAuthorize("hasRole('EMPLOYEE')")
+  @Operation(summary = "Extract quote data from a PDF with Claude (max 10/hour per user)")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OK"),
+      @ApiResponse(responseCode = "400", description = "Invalid request"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "403", description = "Role not allowed"),
+      @ApiResponse(responseCode = "413", description = "File too large"),
+      @ApiResponse(responseCode = "429", description = "Too many requests"),
+      @ApiResponse(responseCode = "502", description = "Upstream service failed") })
   public ResponseEntity<ExtractionResponse> extractFromPdf(
       @RequestParam("file") MultipartFile file) {
     ExtractionResponse extracted = pdfExtractionService.extractFromPdf(file);
