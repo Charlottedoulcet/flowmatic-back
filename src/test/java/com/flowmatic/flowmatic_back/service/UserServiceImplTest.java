@@ -234,4 +234,57 @@ class UserServiceImplTest {
         employe.setRoles(new HashSet<>(Set.of(Role.EMPLOYEE)));
         return employe;
     }
+
+    @Test
+    void createUser_mixedCaseEmail_duplicateCheckedAndStoredLowercase() {
+        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.existsByEmail("bob@x.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.createUser(
+                buildCreateRequest(" Bob@X.com", Set.of("EMPLOYEE")), "admin@test.com"))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
+    void createUser_mixedCaseEmail_isStoredLowercase() {
+        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.existsByEmail("bob@x.com")).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("$2a$hash");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userMapper.toResponse(any(User.class))).thenReturn(new UserResponse());
+
+        userService.createUser(buildCreateRequest("Bob@X.com", Set.of("EMPLOYEE")), "admin@test.com");
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getEmail()).isEqualTo("bob@x.com");
+    }
+
+    @Test
+    void updateUser_mixedCaseEmail_duplicateCheckedAndStoredLowercase() {
+        User employe = buildEmployee(99L, "employe@test.com");
+        UserUpdateRequest request = new UserUpdateRequest();
+        request.setFirstName("A");
+        request.setLastName("B");
+        request.setEmail("Bob@X.com");
+        request.setRoles(Set.of("EMPLOYEE"));
+        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.of(employe));
+        when(userRepository.existsByEmailAndIdNot("bob@x.com", 99L)).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userMapper.toResponse(any(User.class))).thenReturn(new UserResponse());
+
+        userService.updateUser(99L, request, "admin@test.com");
+
+        assertThat(employe.getEmail()).isEqualTo("bob@x.com");
+    }
+
+    @Test
+    void loadUserByUsername_isCaseInsensitive() {
+        User bob = buildEmployee(5L, "bob@x.com");
+        bob.setPassword("h");
+        when(userRepository.findByEmail("bob@x.com")).thenReturn(Optional.of(bob));
+
+        assertThat(userService.loadUserByUsername(" Bob@X.com ").getUsername()).isEqualTo("bob@x.com");
+    }
 }

@@ -17,6 +17,7 @@ import com.flowmatic.flowmatic_back.entity.enums.Role;
 import com.flowmatic.flowmatic_back.exception.DuplicateResourceException;
 import com.flowmatic.flowmatic_back.repository.AgencyRepository;
 import com.flowmatic.flowmatic_back.repository.UserRepository;
+import com.flowmatic.flowmatic_back.util.Emails;
 import com.flowmatic.flowmatic_back.security.JwtTokenService;
 
 @Service
@@ -38,7 +39,8 @@ public class AuthServiceImpl implements AuthService {
   @Override
   @Transactional
   public AuthResponse register(RegisterRequest request) {
-    if (userRepository.existsByEmail(request.getEmail())) {
+    String email = Emails.normalize(request.getEmail());
+    if (userRepository.existsByEmail(email)) {
       throw new DuplicateResourceException("Impossible de créer ce compte");
     }
 
@@ -50,7 +52,7 @@ public class AuthServiceImpl implements AuthService {
     user.setAgency(agency);
     user.setFirstName(request.getFirstName());
     user.setLastName(request.getLastName());
-    user.setEmail(request.getEmail());
+    user.setEmail(email);
     user.setPassword(passwordEncoder.encode(request.getPassword()));
     user.setRoles(new HashSet<>(Set.of(Role.ADMIN, Role.EMPLOYEE)));
     try {

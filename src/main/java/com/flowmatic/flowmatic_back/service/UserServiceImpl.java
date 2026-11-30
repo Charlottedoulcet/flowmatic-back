@@ -21,6 +21,7 @@ import com.flowmatic.flowmatic_back.exception.ResourceNotFoundException;
 import com.flowmatic.flowmatic_back.mapper.UserMapper;
 import com.flowmatic.flowmatic_back.repository.QuoteRepository;
 import com.flowmatic.flowmatic_back.repository.UserRepository;
+import com.flowmatic.flowmatic_back.util.Emails;
 import com.flowmatic.flowmatic_back.security.UserDetail;
 
 @Service
@@ -43,7 +44,7 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-    return userRepository.findByEmail(email)
+    return userRepository.findByEmail(Emails.normalize(email))
         .map(UserDetail::new)
         .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
   }
@@ -63,8 +64,9 @@ public class UserServiceImpl implements UserService {
   public UserResponse createUser(UserCreateRequest request, String userEmail) {
     User currentUser = findUserByEmail(userEmail);
 
-    if (userRepository.existsByEmail(request.getEmail())) {
-      throw new DuplicateResourceException("Email déjà utilisé : " + request.getEmail());
+    String email = Emails.normalize(request.getEmail());
+    if (userRepository.existsByEmail(email)) {
+      throw new DuplicateResourceException("Email déjà utilisé : " + email);
     }
 
     Set<Role> roles = parseRoles(request.getRoles());
@@ -72,7 +74,7 @@ public class UserServiceImpl implements UserService {
     User user = new User();
     user.setFirstName(request.getFirstName());
     user.setLastName(request.getLastName());
-    user.setEmail(request.getEmail());
+    user.setEmail(email);
     user.setPassword(passwordEncoder.encode(request.getPassword()));
     user.setAgency(currentUser.getAgency());
     user.setRoles(roles);
@@ -96,13 +98,14 @@ public class UserServiceImpl implements UserService {
       throw new BadRequestException("Vous ne pouvez pas vous retirer le rôle administrateur");
     }
 
-    if (userRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
-      throw new DuplicateResourceException("Email déjà utilisé : " + request.getEmail());
+    String email = Emails.normalize(request.getEmail());
+    if (userRepository.existsByEmailAndIdNot(email, id)) {
+      throw new DuplicateResourceException("Email déjà utilisé : " + email);
     }
 
     user.setFirstName(request.getFirstName());
     user.setLastName(request.getLastName());
-    user.setEmail(request.getEmail());
+    user.setEmail(email);
 
     if (request.getPassword() != null && !request.getPassword().isBlank()) {
       user.setPassword(passwordEncoder.encode(request.getPassword()));

@@ -142,4 +142,30 @@ class AuthServiceImplTest {
         request.setPassword("secret123");
         return request;
     }
+
+    @Test
+    void register_mixedCaseEmail_isTrimmedLowercasedForDuplicateCheckAndStorage() {
+        when(userRepository.existsByEmail("bob@x.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(buildRegisterRequest("  Bob@X.com ")))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
+    void register_mixedCaseEmail_isStoredLowercase() {
+        when(userRepository.existsByEmail("bob@x.com")).thenReturn(false);
+        when(agencyRepository.save(any(Agency.class))).thenAnswer(inv -> {
+            Agency a = inv.getArgument(0);
+            a.setId(1L);
+            return a;
+        });
+        when(passwordEncoder.encode(anyString())).thenReturn("$2a$hash");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        authService.register(buildRegisterRequest("Bob@X.com"));
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getEmail()).isEqualTo("bob@x.com");
+    }
 }
