@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.DecimalMax;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -45,6 +46,7 @@ public abstract class QuoteRequestBase {
   @Size(max = 255, message = "La destination ne peut pas dépasser 255 caractères")
   private String destination;
 
+  @Size(max = 5000, message = "Les souhaits de voyage ne peut pas dépasser 5000 caractères")
   private String travelWishes;
 
   @NotNull(message = "La date de départ est obligatoire")
@@ -55,6 +57,7 @@ public abstract class QuoteRequestBase {
 
   @NotNull(message = "Le prix par personne est obligatoire")
   @Positive(message = "Le prix doit être > 0")
+  @DecimalMax(value = "99999999.99", message = "Le prix ne peut pas dépasser 99 999 999,99")
   private BigDecimal pricePerPerson;
 
   @NotBlank(message = "La devise est obligatoire")

@@ -27,6 +27,7 @@ public class QuoteDayRequest {
   private String summary;
   @Size(max = 255, message = "Le lieu de nuit ne peut pas dépasser 255 caractères")
   private String nightLocation;
+  @Size(max = 5000, message = "La description ne peut pas dépasser 5000 caractères")
   private String description;
   @Size(max = 100, message = "La durée de transport ne peut pas dépasser 100 caractères")
   private String transportDuration;
@@ -38,6 +39,7 @@ public class QuoteDayRequest {
   private String roomType;
   @Size(max = 500, message = "Les repas ne peuvent pas dépasser 500 caractères")
   private String meals;
+  @Size(max = 5000, message = "Le champ « inclus dans la journée » ne peut pas dépasser 5000 caractères")
   private String includedInDay;
 
 }

@@ -21,6 +21,7 @@ public class QuoteAccomodationRequest {
 
   @Size(max = 50, message = "La note ne peut pas dépasser 50 caractères")
   private String rating;
+  @Size(max = 5000, message = "La description ne peut pas dépasser 5000 caractères")
   private String description;
 
   @NotNull
