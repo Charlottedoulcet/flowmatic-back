@@ -1,5 +1,6 @@
 package com.flowmatic.flowmatic_back.service;
 
+import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +25,7 @@ import com.flowmatic.flowmatic_back.entity.QuoteInclusion;
 import com.flowmatic.flowmatic_back.entity.QuoteSupplement;
 import com.flowmatic.flowmatic_back.entity.User;
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
+import com.flowmatic.flowmatic_back.exception.BadRequestException;
 import com.flowmatic.flowmatic_back.exception.InvalidStatusTransitionException;
 import com.flowmatic.flowmatic_back.exception.ResourceNotFoundException;
 import com.flowmatic.flowmatic_back.mapper.QuoteMapper;
@@ -60,6 +62,9 @@ public class QuoteServiceImpl implements QuoteService {
     Quote quote = findQuoteForAgency(quoteId, user.getAgency().getId());
     validateStatusTransition(quote.getStatus(), newStatus);
     quote.setStatus(newStatus);
+    if (newStatus == QuoteStatus.SIGNED) {
+      quote.setSignedAt(LocalDateTime.now());
+    }
     return quoteMapper.toListResponse(quoteRepository.save(quote));
   }
 
@@ -87,6 +92,9 @@ public class QuoteServiceImpl implements QuoteService {
   public QuoteResponse updateQuote(Long id, QuoteUpdateRequest request, String userEmail) {
     User user = findUserByEmail(userEmail);
     Quote quote = findQuoteForAgency(id, user.getAgency().getId());
+    if (quote.getStatus() != QuoteStatus.PENDING && quote.getStatus() != QuoteStatus.SENT) {
+      throw new BadRequestException("Un devis signé, payé ou annulé ne peut plus être modifié");
+    }
 
     quoteMapper.updateEntity(quote, request);
 
@@ -105,6 +113,10 @@ public class QuoteServiceImpl implements QuoteService {
   public void deleteQuote(Long id, String userEmail) {
     User user = findUserByEmail(userEmail);
     Quote quote = findQuoteForAgency(id, user.getAgency().getId());
+    if (quote.getStatus() == QuoteStatus.SIGNED || quote.getStatus() == QuoteStatus.PAID
+        || quote.getSignedAt() != null) {
+      throw new BadRequestException("Un devis signé ou payé ne peut pas être supprimé");
+    }
     quoteRepository.delete(quote);
   }
 
@@ -203,7 +215,7 @@ public class QuoteServiceImpl implements QuoteService {
     boolean valid = switch (current) {
       case PENDING -> Set.of(QuoteStatus.SENT, QuoteStatus.CANCELLED).contains(next);
       case SENT -> Set.of(QuoteStatus.SIGNED, QuoteStatus.CANCELLED).contains(next);
-      case SIGNED -> Set.of(QuoteStatus.PAID).contains(next);
+      case SIGNED -> Set.of(QuoteStatus.PAID, QuoteStatus.CANCELLED).contains(next);
       case PAID, CANCELLED -> false;
     };
     if (!valid) {
