@@ -49,6 +49,9 @@ class UserServiceImplTest {
     @Mock
     private QuoteRepository quoteRepository;
 
+    @Mock
+    private com.flowmatic.flowmatic_back.repository.QuoteStatusHistoryRepository historyRepository;
+
     @InjectMocks
     private UserServiceImpl userService;
 
@@ -121,6 +124,7 @@ class UserServiceImplTest {
         userService.deleteUser(99L, "admin@test.com");
 
         verify(quoteRepository).nullifyCreatedBy(99L);
+        verify(historyRepository).nullifyChangedBy(99L);
         verify(userRepository).delete(employe);
     }
 

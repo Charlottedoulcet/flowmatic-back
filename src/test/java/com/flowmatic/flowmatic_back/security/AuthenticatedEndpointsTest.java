@@ -88,6 +88,29 @@ class AuthenticatedEndpointsTest {
   }
 
   @Test
+  void getHistory_returnsEntriesWithoutEmail() throws Exception {
+    var entry = new com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatusHistoryResponse(
+        null, QuoteStatus.PENDING, java.time.LocalDateTime.of(2026, 1, 1, 9, 0),
+        new com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatusHistoryResponse.ChangedBy(5L, "Alice", "Dupont"));
+    when(quoteService.getHistory(7L, "alice@x.com")).thenReturn(List.of(entry));
+
+    mvc.perform(get("/api/quotes/7/history").header("Authorization", loginAs(Role.EMPLOYEE)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].fromStatus").doesNotExist())
+        .andExpect(jsonPath("$[0].toStatus").value("PENDING"))
+        .andExpect(jsonPath("$[0].changedAt").value("2026-01-01T09:00:00"))
+        .andExpect(jsonPath("$[0].changedBy.id").value(5))
+        .andExpect(jsonPath("$[0].changedBy.firstName").value("Alice"))
+        .andExpect(jsonPath("$[0].changedBy.email").doesNotExist())
+        .andExpect(jsonPath("$[0].changedBy.password").doesNotExist());
+  }
+
+  @Test
+  void getHistory_noToken_is401() throws Exception {
+    mvc.perform(get("/api/quotes/7/history")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
   void getAgency_passesAuthenticatedEmailToService() throws Exception {
     mvc.perform(get("/api/agency").header("Authorization", loginAs(Role.EMPLOYEE)))
         .andExpect(status().isOk());

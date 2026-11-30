@@ -32,7 +32,10 @@ import com.flowmatic.flowmatic_back.entity.Quote;
 import com.flowmatic.flowmatic_back.entity.QuoteAccommodation;
 import com.flowmatic.flowmatic_back.entity.QuoteDay;
 import com.flowmatic.flowmatic_back.entity.QuoteInclusion;
+import com.flowmatic.flowmatic_back.entity.QuoteStatusHistory;
 import com.flowmatic.flowmatic_back.entity.QuoteSupplement;
+import com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatusHistoryResponse;
+import com.flowmatic.flowmatic_back.repository.QuoteStatusHistoryRepository;
 import com.flowmatic.flowmatic_back.entity.User;
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
 import com.flowmatic.flowmatic_back.exception.BadRequestException;
@@ -49,11 +52,14 @@ public class QuoteServiceImpl implements QuoteService {
   private final QuoteRepository quoteRepository;
   private final UserRepository userRepository;
   private final QuoteMapper quoteMapper;
+  private final QuoteStatusHistoryRepository historyRepository;
 
-  public QuoteServiceImpl(QuoteRepository quoteRepository, UserRepository userRepository, QuoteMapper quoteMapper) {
+  public QuoteServiceImpl(QuoteRepository quoteRepository, UserRepository userRepository, QuoteMapper quoteMapper,
+      QuoteStatusHistoryRepository historyRepository) {
     this.quoteRepository = quoteRepository;
     this.userRepository = userRepository;
     this.quoteMapper = quoteMapper;
+    this.historyRepository = historyRepository;
   }
 
   private static final int MAX_PAGE_SIZE = 50;
@@ -110,8 +116,10 @@ public class QuoteServiceImpl implements QuoteService {
   public QuoteListResponse updateStatus(Long quoteId, QuoteStatus newStatus, String userEmail) {
     User user = findUserByEmail(userEmail);
     Quote quote = findQuoteForAgency(quoteId, user.getAgency().getId());
-    validateStatusTransition(quote.getStatus(), newStatus);
+    QuoteStatus previous = quote.getStatus();
+    validateStatusTransition(previous, newStatus);
     quote.setStatus(newStatus);
+    recordHistory(quote, previous, newStatus, user);
     if (newStatus == QuoteStatus.SIGNED) {
       quote.setSignedAt(LocalDateTime.now());
     }
@@ -126,6 +134,7 @@ public class QuoteServiceImpl implements QuoteService {
     Quote saved = quoteRepository.save(quote);
     saved.setReferenceNumber(generateReferenceNumber(saved.getId()));
     saved = quoteRepository.save(saved);
+    recordHistory(saved, null, saved.getStatus(), user);
     return quoteMapper.toResponse(saved);
   }
 
@@ -167,7 +176,31 @@ public class QuoteServiceImpl implements QuoteService {
         || quote.getSignedAt() != null) {
       throw new BadRequestException("Un devis signé ou payé ne peut pas être supprimé");
     }
+    historyRepository.deleteByQuoteId(quote.getId());
     quoteRepository.delete(quote);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<QuoteStatusHistoryResponse> getHistory(Long id, String userEmail) {
+    User user = findUserByEmail(userEmail);
+    Quote quote = findQuoteForAgency(id, user.getAgency().getId());
+    return historyRepository.findByQuoteIdOrderByChangedAtAscIdAsc(quote.getId()).stream()
+        .map(h -> new QuoteStatusHistoryResponse(h.getFromStatus(), h.getToStatus(), h.getChangedAt(),
+            h.getChangedBy() == null ? null
+                : new QuoteStatusHistoryResponse.ChangedBy(h.getChangedBy().getId(), h.getChangedBy().getFirstName(),
+                    h.getChangedBy().getLastName())))
+        .toList();
+  }
+
+  private void recordHistory(Quote quote, QuoteStatus from, QuoteStatus to, User user) {
+    QuoteStatusHistory entry = new QuoteStatusHistory();
+    entry.setQuote(quote);
+    entry.setFromStatus(from);
+    entry.setToStatus(to);
+    entry.setChangedBy(user);
+    entry.setChangedAt(LocalDateTime.now());
+    historyRepository.save(entry);
   }
 
   private void replaceDays(Quote quote, QuoteUpdateRequest request) {
