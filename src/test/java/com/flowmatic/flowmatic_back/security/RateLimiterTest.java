@@ -43,14 +43,24 @@ class RateLimiterTest {
   }
 
   @Test
-  void hardCap_rejectsNewKeysWhenFull_butKnownKeysAndLaterWindowsWork() {
-    RateLimiter capped = new RateLimiter(3, 60_000, now::get, 2);
+  void atCapacity_newKeysAreAllowedUntracked_knownKeysStayEnforced() {
+    RateLimiter capped = new RateLimiter(1, 60_000, now::get, 2);
     assertThat(capped.tryAcquire("a")).isTrue();
     assertThat(capped.tryAcquire("b")).isTrue();
-    assertThat(capped.tryAcquire("c")).isFalse();
+    assertThat(capped.tryAcquire("c")).isTrue(); // full of live keys: not tracked, not rejected
+    assertThat(capped.tryAcquire("c")).isTrue();
     assertThat(capped.size()).isEqualTo(2);
-    assertThat(capped.tryAcquire("a")).isTrue();
+    assertThat(capped.tryAcquire("a")).isFalse(); // tracked keys are still limited
+  }
+
+  @Test
+  void atCapacity_expiredKeysAreSweptAndTrackingResumes() {
+    RateLimiter capped = new RateLimiter(1, 60_000, now::get, 2);
+    capped.tryAcquire("a");
+    capped.tryAcquire("b");
     now.addAndGet(60_001);
     assertThat(capped.tryAcquire("c")).isTrue();
+    assertThat(capped.tryAcquire("c")).isFalse(); // tracked again
+    assertThat(capped.size()).isEqualTo(1);
   }
 }

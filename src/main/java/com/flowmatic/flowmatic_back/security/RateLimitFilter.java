@@ -60,6 +60,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
    * Two limits: IP + email (one attacker cannot brute-force an account, one office NAT is not locked out)
    * and IP alone (rotating emails from one IP, e.g. credential stuffing, cannot dodge the first limit).
    * The email is hashed so the key has a fixed size whatever the client sends.
+   * Pass two separate instances: an email flood can fill the first one (new ip+email keys then go untracked,
+   * never rejected) but cannot touch the IP-only one, whose key space is bounded by the number of IPs and which
+   * follows the same allow-untracked-at-capacity rule.
    */
   public static RateLimitFilter forLogin(RateLimiter perIpAndEmail, RateLimiter perIp) {
     return new RateLimitFilter("/api/auth/login", true,

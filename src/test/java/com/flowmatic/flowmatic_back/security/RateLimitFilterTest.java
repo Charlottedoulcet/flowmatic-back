@@ -169,4 +169,41 @@ class RateLimitFilterTest {
       SecurityContextHolder.clearContext();
     }
   }
+
+  @Test
+  void login_emailFlood_fillingIpEmailMap_doesNotBlockNewLegitimateLogin() throws Exception {
+    RateLimitFilter f = RateLimitFilter.forLogin(new RateLimiter(10, 60_000, System::currentTimeMillis, 3), unlimited());
+    for (int i = 0; i < 3; i++) {
+      assertThat(run(f, post("/api/auth/login", "{\"email\":\"x" + i + "@b.com\"}", "9.9.9." + i)).getStatus())
+          .isEqualTo(200);
+    }
+    assertThat(run(f, post("/api/auth/login", "{\"email\":\"new@b.com\"}", "5.5.5.5")).getStatus())
+        .isEqualTo(200);
+  }
+
+  @Test
+  void login_ipOnlyLimitStillEnforced_whenIpEmailMapIsFull() throws Exception {
+    RateLimitFilter f = RateLimitFilter.forLogin(
+        new RateLimiter(10, 60_000, System::currentTimeMillis, 1), limiter(3, 60_000));
+    for (int i = 0; i < 3; i++) {
+      assertThat(run(f, post("/api/auth/login", "{\"email\":\"u" + i + "@b.com\"}", "1.1.1.1")).getStatus())
+          .isEqualTo(200);
+    }
+    assertThat(run(f, post("/api/auth/login", "{\"email\":\"u9@b.com\"}", "1.1.1.1")).getStatus())
+        .isEqualTo(429);
+  }
+
+  @Test
+  void login_afterWindow_fullIpEmailMapIsSweptAndTrackingResumes() throws Exception {
+    java.util.concurrent.atomic.AtomicLong t = new java.util.concurrent.atomic.AtomicLong(1_000);
+    RateLimitFilter f = RateLimitFilter.forLogin(new RateLimiter(1, 60_000, t::get, 1), unlimited());
+    String a = "{\"email\":\"a@b.com\"}";
+    String b = "{\"email\":\"b@b.com\"}";
+    run(f, post("/api/auth/login", a, "1.1.1.1"));
+    assertThat(run(f, post("/api/auth/login", b, "2.2.2.2")).getStatus()).isEqualTo(200); // untracked
+    assertThat(run(f, post("/api/auth/login", b, "2.2.2.2")).getStatus()).isEqualTo(200); // still untracked
+    t.addAndGet(60_001);
+    assertThat(run(f, post("/api/auth/login", b, "2.2.2.2")).getStatus()).isEqualTo(200); // tracked now
+    assertThat(run(f, post("/api/auth/login", b, "2.2.2.2")).getStatus()).isEqualTo(429);
+  }
 }

@@ -19,7 +19,7 @@ public class RateLimiter {
     this(max, windowMs, clock, 100_000);
   }
 
-  /** {@code maxKeys} is a hard cap on distinct keys held in memory. */
+  /** {@code maxKeys} caps distinct keys held in memory; at the cap, new keys are allowed but untracked. */
   public RateLimiter(int max, long windowMs, LongSupplier clock, int maxKeys) {
     this.maxKeys = maxKeys;
     this.max = max;
@@ -37,10 +37,12 @@ public class RateLimiter {
     sweep(now, false);
     if (!hits.containsKey(key) && hits.size() >= maxKeys) {
       sweep(now, true);
-      // Fail closed: still full of live keys, so refuse unknown ones rather than grow without bound.
-      // ponytail: soft cap (size check is not atomic with insert); a flood can briefly overshoot by a few keys.
+      // Still full of live keys: do NOT reject (a flood of fake keys would black out real clients). Stop tracking
+      // this new key instead, i.e. this limiter is skipped for it; other limiters on the request still apply.
+      // ponytail: ceiling = maxKeys live keys per window; beyond it new keys go untracked until the next sweep
+      // (also a soft cap: the size check is not atomic with insert). Shared store (Redis/Bucket4j) if that matters.
       if (hits.size() >= maxKeys) {
-        return false;
+        return true;
       }
     }
     Deque<Long> timestamps = hits.computeIfAbsent(key, k -> new ArrayDeque<>());
