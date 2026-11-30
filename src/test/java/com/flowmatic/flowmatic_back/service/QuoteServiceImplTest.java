@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -203,7 +202,7 @@ class QuoteServiceImplTest {
     void deleteQuote_deletableStatus_isAllowed(QuoteStatus status) {
         Quote quote = buildQuote();
         quote.setStatus(status);
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -215,7 +214,7 @@ class QuoteServiceImplTest {
     void deleteQuote_signedOrPaid_throwsBadRequest(QuoteStatus status) {
         Quote quote = buildQuote();
         quote.setStatus(status);
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class)
@@ -254,7 +253,7 @@ class QuoteServiceImplTest {
         Quote quote = buildQuote();
         quote.setStatus(QuoteStatus.CANCELLED);
         quote.setSignedAt(LocalDateTime.of(2026, 1, 1, 10, 0));
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class)
@@ -316,7 +315,7 @@ class QuoteServiceImplTest {
     @Test
     void deleteQuote_deletesItsHistory() {
         Quote quote = buildQuote();
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -327,7 +326,7 @@ class QuoteServiceImplTest {
     @Test
     void deleteQuote_deletesItsShareLinks_beforeTheQuote() {
         Quote quote = buildQuote();
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -339,7 +338,7 @@ class QuoteServiceImplTest {
     @Test
     void deleteQuote_locksTheQuoteRow_beforeDeletingDependentRows() {
         Quote quote = buildQuote();
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -355,7 +354,7 @@ class QuoteServiceImplTest {
     void deleteQuote_signed_keepsShareLinks() {
         Quote quote = buildQuote();
         quote.setStatus(QuoteStatus.SIGNED);
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class);
@@ -367,7 +366,7 @@ class QuoteServiceImplTest {
     void deleteQuote_signed_keepsHistory() {
         Quote quote = buildQuote();
         quote.setStatus(QuoteStatus.SIGNED);
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class);
@@ -432,7 +431,12 @@ class QuoteServiceImplTest {
     private void stubFind(Quote quote) {
         when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
         when(quoteRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(quote));
-        lenient().when(quoteRepository.findByIdAndAgencyIdForUpdate(1L, 1L)).thenReturn(Optional.of(quote));
+    }
+
+    // deleteQuote loads the quote with the row lock (see the dedicated test), never with the plain finder.
+    private void stubFindForDelete(Quote quote) {
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+        when(quoteRepository.findByIdAndAgencyIdForUpdate(1L, 1L)).thenReturn(Optional.of(quote));
     }
 
     private Quote buildQuote() {
