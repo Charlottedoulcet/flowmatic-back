@@ -72,7 +72,7 @@ class AuthServiceImplTest {
 
         AuthResponse response = authService.register(request);
 
-        assertThat(response.getToken()).isEqualTo("Bearer jwt.token.here");
+        assertThat(response.getToken()).isEqualTo("jwt.token.here");
         assertThat(response.getFirstName()).isEqualTo("Alice");
         assertThat(response.getLastName()).isEqualTo("Dupont");
         assertThat(response.getAgencyId()).isEqualTo(1L);

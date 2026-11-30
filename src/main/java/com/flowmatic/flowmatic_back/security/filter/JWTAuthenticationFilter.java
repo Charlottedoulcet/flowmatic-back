@@ -73,7 +73,7 @@ public class JWTAuthenticationFilter extends UsernamePasswordAuthenticationFilte
         roles);
 
     AuthResponse authResponse = new AuthResponse(
-        "Bearer " + token,
+        token,
         userDetail.getUser().getId(),
         userDetail.getUser().getAgency().getId(),
         userDetail.getUser().getFirstName(),

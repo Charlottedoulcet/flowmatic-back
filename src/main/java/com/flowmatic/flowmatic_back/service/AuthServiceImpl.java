@@ -66,7 +66,7 @@ public class AuthServiceImpl implements AuthService {
 
     String token = jwtTokenService.createToken(user.getId(), agency.getId(), roles);
 
-    return new AuthResponse("Bearer " + token, user.getId(), agency.getId(),
+    return new AuthResponse(token, user.getId(), agency.getId(),
         user.getFirstName(), user.getLastName(), roles);
   }
 }
