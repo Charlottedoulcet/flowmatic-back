@@ -209,7 +209,11 @@ CLAUDE_API_KEY=your_anthropic_api_key
 UNSPLASH_ACCESS_KEY=your_unsplash_access_key
 CORS_ALLOWED_ORIGIN=http://localhost:5173
 FORWARD_HEADERS_STRATEGY=none
+SWAGGER_ENABLED=true
 ```
+
+> `SWAGGER_ENABLED`: serves the OpenAPI JSON (`/v3/api-docs`) and Swagger UI (`/swagger-ui.html`). Defaults to `true`;
+> set `false` to hide the API docs (they are public, no token needed).
 
 > `FORWARD_HEADERS_STRATEGY`: keep `none` when the API is exposed directly (rate limiting uses the socket IP and
 > `X-Forwarded-For` cannot be spoofed). Set `native` only behind a trusted reverse proxy that overwrites
