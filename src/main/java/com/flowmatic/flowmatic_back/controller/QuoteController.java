@@ -33,6 +33,8 @@ import com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatsResponse;
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteListResponse;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteResponse;
+import com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatusHistoryResponse;
+import java.util.List;
 import com.flowmatic.flowmatic_back.service.PdfExtractionService;
 import com.flowmatic.flowmatic_back.service.QuoteService;
 
@@ -171,6 +173,21 @@ public class QuoteController {
 
     quoteService.deleteQuote(id, auth.getName());
     return ResponseEntity.noContent().build();
+  }
+
+  @GetMapping("/{id}/history")
+  @PreAuthorize("hasRole('EMPLOYEE')")
+  @Operation(summary = "Status change history of a quote, oldest first (empty for quotes created before the feature)")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OK"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "403", description = "Role not allowed"),
+      @ApiResponse(responseCode = "404", description = "Not found") })
+  public ResponseEntity<List<QuoteStatusHistoryResponse>> getHistory(
+      @PathVariable Long id,
+      Authentication auth) {
+
+    return ResponseEntity.ok(quoteService.getHistory(id, auth.getName()));
   }
 
   @PostMapping(value = "/extract", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
