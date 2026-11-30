@@ -214,8 +214,21 @@ class QuoteShareServiceImplTest {
   }
 
   @Test
+  void revoke_takesTheSamePerQuoteLockAsCreate_beforeTouchingTheLinks() {
+    create();
+
+    service.revoke(5L, "employe@test.com");
+
+    // Without the lock a concurrent create could commit a fresh active link right after revoke returned 204.
+    var order = org.mockito.Mockito.inOrder(quoteRepository, linkRepository);
+    order.verify(quoteRepository).findByIdAndAgencyIdForUpdate(5L, 1L);
+    order.verify(linkRepository).findByQuoteIdAndRevokedAtIsNull(5L);
+    verify(quoteRepository, never()).findByIdAndAgencyId(any(), any());
+  }
+
+  @Test
   void revoke_otherAgency_is404() {
-    org.mockito.Mockito.when(quoteRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.empty());
+    org.mockito.Mockito.when(quoteRepository.findByIdAndAgencyIdForUpdate(99L, 1L)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.revoke(99L, "employe@test.com")).isInstanceOf(ResourceNotFoundException.class);
   }

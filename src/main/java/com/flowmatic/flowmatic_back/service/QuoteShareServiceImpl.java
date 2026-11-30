@@ -91,7 +91,9 @@ public class QuoteShareServiceImpl implements QuoteShareService {
   @Override
   @Transactional
   public void revoke(Long quoteId, String userEmail) {
-    findQuoteForUser(quoteId, userEmail);
+    // Same row lock as create: a concurrent create must not commit a new active link after we returned.
+    quoteRepository.findByIdAndAgencyIdForUpdate(quoteId, findUser(userEmail).getAgency().getId())
+        .orElseThrow(() -> notFound(quoteId));
     revokeActive(quoteId, clock.instant());
   }
 
