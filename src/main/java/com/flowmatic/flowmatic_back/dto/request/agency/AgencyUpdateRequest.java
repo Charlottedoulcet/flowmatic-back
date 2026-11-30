@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 public class AgencyUpdateRequest {
 
   @Size(max = 500, message = "L'URL du logo ne peut pas dépasser 500 caractères")
-  @Pattern(regexp = "^https://.+", message = "L'URL du logo doit commencer par https://")
+  @Pattern(regexp = "^(|https://.+)$", message = "L'URL du logo doit commencer par https://")
   private String logoUrl;
 
   @Pattern(regexp = "^#[0-9A-Fa-f]{6}$", message = "La couleur principale doit être au format #RRGGBB")

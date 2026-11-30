@@ -58,11 +58,11 @@ public abstract class QuoteRequestBase {
   private BigDecimal pricePerPerson;
 
   @NotBlank(message = "La devise est obligatoire")
-  @Size(max = 3, message = "La devise doit comporter 3 caractères maximum")
+  @Pattern(regexp = "[A-Z]{3}", message = "La devise doit comporter 3 lettres majuscules (ex. EUR)")
   private String currency = "EUR";
 
   @Size(max = 500, message = "L'URL de l'image ne peut pas dépasser 500 caractères")
-  @Pattern(regexp = "^https://.+", message = "L'URL de l'image doit commencer par https://")
+  @Pattern(regexp = "^(|https://.+)$", message = "L'URL de l'image doit commencer par https://")
   private String coverImageUrl;
 
   @Valid
