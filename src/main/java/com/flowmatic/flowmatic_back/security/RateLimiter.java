@@ -12,18 +12,37 @@ public class RateLimiter {
   private final long windowMs;
   private final LongSupplier clock;
   private final ConcurrentHashMap<String, Deque<Long>> hits = new ConcurrentHashMap<>();
+  private final int maxKeys;
   private volatile long lastSweep;
 
   public RateLimiter(int max, long windowMs, LongSupplier clock) {
+    this(max, windowMs, clock, 100_000);
+  }
+
+  /** {@code maxKeys} is a hard cap on distinct keys held in memory. */
+  public RateLimiter(int max, long windowMs, LongSupplier clock, int maxKeys) {
+    this.maxKeys = maxKeys;
     this.max = max;
     this.windowMs = windowMs;
     this.clock = clock;
     this.lastSweep = clock.getAsLong();
   }
 
+  int maxKeyLength() {
+    return hits.keySet().stream().mapToInt(String::length).max().orElse(0);
+  }
+
   public boolean tryAcquire(String key) {
     long now = clock.getAsLong();
-    sweep(now);
+    sweep(now, false);
+    if (!hits.containsKey(key) && hits.size() >= maxKeys) {
+      sweep(now, true);
+      // Fail closed: still full of live keys, so refuse unknown ones rather than grow without bound.
+      // ponytail: soft cap (size check is not atomic with insert); a flood can briefly overshoot by a few keys.
+      if (hits.size() >= maxKeys) {
+        return false;
+      }
+    }
     Deque<Long> timestamps = hits.computeIfAbsent(key, k -> new ArrayDeque<>());
     synchronized (timestamps) {
       while (!timestamps.isEmpty() && now - timestamps.peekFirst() > windowMs) {
@@ -43,8 +62,8 @@ public class RateLimiter {
 
   // ponytail: in-memory, per-instance, memory bounded by distinct keys seen in one window (swept once per
   // window). Swap for a shared store (Redis/Bucket4j) when running several instances.
-  private void sweep(long now) {
-    if (now - lastSweep <= windowMs) {
+  private void sweep(long now, boolean force) {
+    if (!force && now - lastSweep <= windowMs) {
       return;
     }
     lastSweep = now;

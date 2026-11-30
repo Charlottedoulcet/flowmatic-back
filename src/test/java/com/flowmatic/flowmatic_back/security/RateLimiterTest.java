@@ -41,4 +41,16 @@ class RateLimiterTest {
     limiter.tryAcquire("fresh");
     assertThat(limiter.size()).isEqualTo(1);
   }
+
+  @Test
+  void hardCap_rejectsNewKeysWhenFull_butKnownKeysAndLaterWindowsWork() {
+    RateLimiter capped = new RateLimiter(3, 60_000, now::get, 2);
+    assertThat(capped.tryAcquire("a")).isTrue();
+    assertThat(capped.tryAcquire("b")).isTrue();
+    assertThat(capped.tryAcquire("c")).isFalse();
+    assertThat(capped.size()).isEqualTo(2);
+    assertThat(capped.tryAcquire("a")).isTrue();
+    now.addAndGet(60_001);
+    assertThat(capped.tryAcquire("c")).isTrue();
+  }
 }
