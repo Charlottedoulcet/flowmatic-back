@@ -106,4 +106,27 @@ class RequestIdFilterTest {
       assertThat(logs.at(Level.INFO)).isEmpty();
     }
   }
+
+  @Test
+  void publicShareToken_isRedactedFromTheLogLine() throws Exception {
+    String token = "SECRETtoken" + "x".repeat(32);
+    for (String uri : new String[] { "/api/public/quotes/" + token, "/api/public/quotes/" + token + "/extra",
+        "/api/public/quotes/" }) {
+      try (LogCapture logs = new LogCapture(RequestIdFilter.class)) {
+        run(new MockHttpServletRequest("GET", uri), new MockHttpServletResponse());
+
+        String line = LogCapture.text(logs.at(Level.INFO).get(0));
+        assertThat(line).contains("GET /api/public/quotes/{redacted} -> 201").doesNotContain("SECRET");
+      }
+    }
+  }
+
+  @Test
+  void otherPublicPaths_areLoggedAsIs() throws Exception {
+    try (LogCapture logs = new LogCapture(RequestIdFilter.class)) {
+      run(new MockHttpServletRequest("GET", "/api/public/quotesx"), new MockHttpServletResponse());
+
+      assertThat(LogCapture.text(logs.at(Level.INFO).get(0))).contains("/api/public/quotesx").doesNotContain("redacted");
+    }
+  }
 }

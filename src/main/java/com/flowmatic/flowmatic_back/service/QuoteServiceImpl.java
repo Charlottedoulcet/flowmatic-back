@@ -53,9 +53,12 @@ public class QuoteServiceImpl implements QuoteService {
   private final UserRepository userRepository;
   private final QuoteMapper quoteMapper;
   private final QuoteStatusHistoryRepository historyRepository;
+  private final com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository shareLinkRepository;
 
   public QuoteServiceImpl(QuoteRepository quoteRepository, UserRepository userRepository, QuoteMapper quoteMapper,
-      QuoteStatusHistoryRepository historyRepository) {
+      QuoteStatusHistoryRepository historyRepository,
+      com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository shareLinkRepository) {
+    this.shareLinkRepository = shareLinkRepository;
     this.quoteRepository = quoteRepository;
     this.userRepository = userRepository;
     this.quoteMapper = quoteMapper;
@@ -171,12 +174,15 @@ public class QuoteServiceImpl implements QuoteService {
   @Transactional
   public void deleteQuote(Long id, String userEmail) {
     User user = findUserByEmail(userEmail);
-    Quote quote = findQuoteForAgency(id, user.getAgency().getId());
+    // Row lock (same as share-link create/revoke): no link can be inserted between the bulk deletes and the quote delete.
+    Quote quote = quoteRepository.findByIdAndAgencyIdForUpdate(id, user.getAgency().getId())
+        .orElseThrow(() -> new ResourceNotFoundException("Devis avec l'id " + id + " introuvable"));
     if (quote.getStatus() == QuoteStatus.SIGNED || quote.getStatus() == QuoteStatus.PAID
         || quote.getSignedAt() != null) {
       throw new BadRequestException("Un devis signé ou payé ne peut pas être supprimé");
     }
     historyRepository.deleteByQuoteId(quote.getId());
+    shareLinkRepository.deleteByQuoteId(quote.getId());
     quoteRepository.delete(quote);
   }
 

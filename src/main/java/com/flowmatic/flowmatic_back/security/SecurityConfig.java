@@ -9,6 +9,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 import com.flowmatic.flowmatic_back.repository.UserRepository;
@@ -53,12 +54,18 @@ public class SecurityConfig {
         .addFilterBefore(RateLimitFilter.forLogin(
             new RateLimiter(10, MINUTE, System::currentTimeMillis),
             new RateLimiter(30, MINUTE, System::currentTimeMillis)), JWTAuthenticationFilter.class)
+        .addFilterBefore(RateLimitFilter.forPublicQuote(
+            // fail closed: 100k live IPs in one minute is an attack, and this endpoint is token-guessable.
+            // ponytail: per-instance counters (limit x N instances); a botnet of 100k IPs can make newcomers wait one window.
+            new RateLimiter(60, MINUTE, System::currentTimeMillis, 100_000, true), MINUTE / 1000), JWTAuthenticationFilter.class)
         .addFilterAfter(RateLimitFilter.forExtraction(
             new RateLimiter(10, 60 * MINUTE, System::currentTimeMillis)), AuthorizationFilter.class)
         .authorizeHttpRequests(auth -> auth
             .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
             .requestMatchers("/error").permitAll()
             .requestMatchers("/actuator/health/**").permitAll()
+            // exactly one segment after /quotes/: the share token. Read-only, GET only.
+            .requestMatchers(HttpMethod.GET, "/api/public/quotes/*").permitAll()
             .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
             .requestMatchers("/api/quotes/**").hasAnyRole("EMPLOYEE")
             .requestMatchers("/api/users/**").hasRole("ADMIN")
@@ -70,6 +77,9 @@ public class SecurityConfig {
         .addFilterAfter(
             new JWTAuthorizationFilter(customAuthenticationManager, jwtTokenService, userRepository),
             JWTAuthenticationFilter.class)
+        // The page URL carries the share token: keep it out of the Referer sent to any third party.
+        .headers(headers -> headers.referrerPolicy(
+            referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
         .sessionManagement(session -> session
             .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .exceptionHandling(ex -> ex

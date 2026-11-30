@@ -46,6 +46,7 @@ class OpenApiDocsTest {
   @MockitoBean UserRepository userRepository;
   @MockitoBean CustomAuthenticationManager customAuthenticationManager;
   @MockitoBean QuoteService quoteService;
+  @MockitoBean com.flowmatic.flowmatic_back.service.QuoteShareService quoteShareService;
   @MockitoBean AgencyService agencyService;
   @MockitoBean PdfExtractionService pdfExtractionService;
   @MockitoBean AuthService authService;
@@ -111,6 +112,20 @@ class OpenApiDocsTest {
         .andExpect(jsonPath("$.paths['/api/uploads/image'].post.summary")
             .value(org.hamcrest.Matchers.containsString("5 MB")))
         .andExpect(jsonPath("$.paths['/api/uploads/image'].post.responses", hasKey("400")));
+  }
+
+  @Test
+  void shareLinkEndpoints_areDocumentedWithTheirErrorCodes() throws Exception {
+    mvc.perform(get("/v3/api-docs"))
+        .andExpect(jsonPath("$.paths", hasKey("/api/quotes/{id}/share-link")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}/share-link'].post.summary").exists())
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}/share-link'].post.responses", hasKey("201")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}/share-link'].post.responses", hasKey("400")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}/share-link'].post.responses", hasKey("404")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}/share-link'].get.responses", hasKey("200")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}/share-link'].get.responses", hasKey("404")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}/share-link'].delete.responses", hasKey("204")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}/share-link'].delete.responses", hasKey("404")));
   }
 
   @Test

@@ -13,6 +13,7 @@ public class RateLimiter {
   private final LongSupplier clock;
   private final ConcurrentHashMap<String, Deque<Long>> hits = new ConcurrentHashMap<>();
   private final int maxKeys;
+  private final boolean failClosedAtCapacity;
   private volatile long lastSweep;
 
   public RateLimiter(int max, long windowMs, LongSupplier clock) {
@@ -21,6 +22,17 @@ public class RateLimiter {
 
   /** {@code maxKeys} caps distinct keys held in memory; at the cap, new keys are allowed but untracked. */
   public RateLimiter(int max, long windowMs, LongSupplier clock, int maxKeys) {
+    this(max, windowMs, clock, maxKeys, false);
+  }
+
+  /**
+   * With {@code failClosedAtCapacity}, a new key arriving while the table is full of live keys is REJECTED instead
+   * of allowed. Only for endpoints where being unthrottled is worse than refusing newcomers for one window (public,
+   * unauthenticated, token-guessable). Login keeps the fail-open default: failing closed there would let a flood of
+   * fake IPs/emails lock real users out.
+   */
+  public RateLimiter(int max, long windowMs, LongSupplier clock, int maxKeys, boolean failClosedAtCapacity) {
+    this.failClosedAtCapacity = failClosedAtCapacity;
     this.maxKeys = maxKeys;
     this.max = max;
     this.windowMs = windowMs;
@@ -41,8 +53,9 @@ public class RateLimiter {
       // this new key instead, i.e. this limiter is skipped for it; other limiters on the request still apply.
       // ponytail: ceiling = maxKeys live keys per window; beyond it new keys go untracked until the next sweep
       // (also a soft cap: the size check is not atomic with insert). Shared store (Redis/Bucket4j) if that matters.
+      // Counters are per JVM instance: with N instances the effective limit is N times higher.
       if (hits.size() >= maxKeys) {
-        return true;
+        return !failClosedAtCapacity;
       }
     }
     Deque<Long> timestamps = hits.computeIfAbsent(key, k -> new ArrayDeque<>());

@@ -15,6 +15,9 @@ import org.springframework.data.repository.query.Param;
 
 import com.flowmatic.flowmatic_back.entity.Quote;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+
 public interface QuoteRepository extends JpaRepository<Quote, Long>, JpaSpecificationExecutor<Quote> {
 
   @Override
@@ -29,6 +32,11 @@ public interface QuoteRepository extends JpaRepository<Quote, Long>, JpaSpecific
   public List<Quote> findByAgencyIdAndCreatedById(Long agencyId, Long userId);
 
   public Optional<Quote> findByIdAndAgencyId(Long id, Long agencyId);
+
+  /** Row lock, so two concurrent share-link creations on one quote run one after the other. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT q FROM Quote q WHERE q.id = :id AND q.agency.id = :agencyId")
+  Optional<Quote> findByIdAndAgencyIdForUpdate(@Param("id") Long id, @Param("agencyId") Long agencyId);
 
   public long countByAgencyId(Long agencyId);
 

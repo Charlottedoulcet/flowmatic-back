@@ -58,6 +58,9 @@ class QuoteServiceImplTest {
     @Mock
     private QuoteStatusHistoryRepository historyRepository;
 
+    @Mock
+    private com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository shareLinkRepository;
+
     @InjectMocks
     private QuoteServiceImpl quoteService;
 
@@ -116,7 +119,7 @@ class QuoteServiceImplTest {
         Quote quote = buildQuote();
 
         when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
-        when(quoteRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(quote));
+        when(quoteRepository.findByIdAndAgencyIdForUpdate(1L, 1L)).thenReturn(Optional.of(quote));
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -126,7 +129,7 @@ class QuoteServiceImplTest {
     @Test
     void deleteQuote_otherAgency_throws() {
         when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
-        when(quoteRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.empty());
+        when(quoteRepository.findByIdAndAgencyIdForUpdate(99L, 1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> quoteService.deleteQuote(99L, "employe@test.com"))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -199,7 +202,7 @@ class QuoteServiceImplTest {
     void deleteQuote_deletableStatus_isAllowed(QuoteStatus status) {
         Quote quote = buildQuote();
         quote.setStatus(status);
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -211,7 +214,7 @@ class QuoteServiceImplTest {
     void deleteQuote_signedOrPaid_throwsBadRequest(QuoteStatus status) {
         Quote quote = buildQuote();
         quote.setStatus(status);
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class)
@@ -250,7 +253,7 @@ class QuoteServiceImplTest {
         Quote quote = buildQuote();
         quote.setStatus(QuoteStatus.CANCELLED);
         quote.setSignedAt(LocalDateTime.of(2026, 1, 1, 10, 0));
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class)
@@ -312,7 +315,7 @@ class QuoteServiceImplTest {
     @Test
     void deleteQuote_deletesItsHistory() {
         Quote quote = buildQuote();
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -321,10 +324,49 @@ class QuoteServiceImplTest {
     }
 
     @Test
+    void deleteQuote_deletesItsShareLinks_beforeTheQuote() {
+        Quote quote = buildQuote();
+        stubFindForDelete(quote);
+
+        quoteService.deleteQuote(1L, "employe@test.com");
+
+        var order = org.mockito.Mockito.inOrder(shareLinkRepository, quoteRepository);
+        order.verify(shareLinkRepository).deleteByQuoteId(1L);
+        order.verify(quoteRepository).delete(quote);
+    }
+
+    @Test
+    void deleteQuote_locksTheQuoteRow_beforeDeletingDependentRows() {
+        Quote quote = buildQuote();
+        stubFindForDelete(quote);
+
+        quoteService.deleteQuote(1L, "employe@test.com");
+
+        // Without the lock a concurrent share-link creation could insert a row after the bulk delete -> FK error (500).
+        var order = org.mockito.Mockito.inOrder(quoteRepository, historyRepository, shareLinkRepository);
+        order.verify(quoteRepository).findByIdAndAgencyIdForUpdate(1L, 1L);
+        order.verify(historyRepository).deleteByQuoteId(1L);
+        order.verify(shareLinkRepository).deleteByQuoteId(1L);
+        verify(quoteRepository, never()).findByIdAndAgencyId(any(), any());
+    }
+
+    @Test
+    void deleteQuote_signed_keepsShareLinks() {
+        Quote quote = buildQuote();
+        quote.setStatus(QuoteStatus.SIGNED);
+        stubFindForDelete(quote);
+
+        assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
+                .isInstanceOf(BadRequestException.class);
+
+        verify(shareLinkRepository, never()).deleteByQuoteId(any());
+    }
+
+    @Test
     void deleteQuote_signed_keepsHistory() {
         Quote quote = buildQuote();
         quote.setStatus(QuoteStatus.SIGNED);
-        stubFind(quote);
+        stubFindForDelete(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class);
@@ -389,6 +431,12 @@ class QuoteServiceImplTest {
     private void stubFind(Quote quote) {
         when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
         when(quoteRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(quote));
+    }
+
+    // deleteQuote loads the quote with the row lock (see the dedicated test), never with the plain finder.
+    private void stubFindForDelete(Quote quote) {
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+        when(quoteRepository.findByIdAndAgencyIdForUpdate(1L, 1L)).thenReturn(Optional.of(quote));
     }
 
     private Quote buildQuote() {

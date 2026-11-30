@@ -35,6 +35,12 @@ public class JWTAuthorizationFilter extends BasicAuthenticationFilter {
     this.userRepository = userRepository;
   }
 
+  /** Public share pages ignore any Authorization header: a stale or broken JWT must not turn them into a 401. */
+  @Override
+  protected boolean shouldNotFilter(HttpServletRequest request) {
+    return "GET".equals(request.getMethod()) && request.getRequestURI().startsWith("/api/public/");
+  }
+
   @Override
   protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws IOException, ServletException {
