@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: flowmatic
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d flowmatic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # Fake, non-secret values: they only let the Spring context start.
+    env:
+      DB_USERNAME: test
+      DB_PASSWORD: test
+      JWT_SECRET: ci-only-fake-jwt-secret-0123456789abcdef0123456789
+      JWT_EXPIRATION: "3600000"
+      UNSPLASH_ACCESS_KEY: fake-unsplash-key
+      CLOUDINARY_CLOUD_NAME: fake-cloud
+      CLOUDINARY_API_KEY: fake-cloudinary-key
+      CLOUDINARY_API_SECRET: fake-cloudinary-secret
+      ANTHROPIC_API_KEY: fake-anthropic-key
+      CORS_ALLOWED_ORIGIN: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: ./mvnw -B verify
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build .
