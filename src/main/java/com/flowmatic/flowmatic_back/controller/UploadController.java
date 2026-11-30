@@ -1,5 +1,9 @@
 package com.flowmatic.flowmatic_back.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.Map;
 
 import org.springframework.http.MediaType;
@@ -14,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.flowmatic.flowmatic_back.service.CloudinaryService;
 
 @RestController
+@Tag(name = "Uploads")
 @RequestMapping("/api/uploads")
 public class UploadController {
 
@@ -25,6 +30,13 @@ public class UploadController {
 
   @PostMapping(value = "/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @PreAuthorize("isAuthenticated()")
+  @Operation(summary = "Upload an image (max 10MB)")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OK"),
+      @ApiResponse(responseCode = "400", description = "Invalid request"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "413", description = "File too large"),
+      @ApiResponse(responseCode = "502", description = "Upstream service failed") })
   public ResponseEntity<Map<String, String>> uploadImage(
       @RequestParam("file") MultipartFile file) {
     String url = cloudinaryService.uploadImage(file);
