@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -119,7 +120,7 @@ class QuoteServiceImplTest {
         Quote quote = buildQuote();
 
         when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
-        when(quoteRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(quote));
+        when(quoteRepository.findByIdAndAgencyIdForUpdate(1L, 1L)).thenReturn(Optional.of(quote));
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -129,7 +130,7 @@ class QuoteServiceImplTest {
     @Test
     void deleteQuote_otherAgency_throws() {
         when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
-        when(quoteRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.empty());
+        when(quoteRepository.findByIdAndAgencyIdForUpdate(99L, 1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> quoteService.deleteQuote(99L, "employe@test.com"))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -336,6 +337,21 @@ class QuoteServiceImplTest {
     }
 
     @Test
+    void deleteQuote_locksTheQuoteRow_beforeDeletingDependentRows() {
+        Quote quote = buildQuote();
+        stubFind(quote);
+
+        quoteService.deleteQuote(1L, "employe@test.com");
+
+        // Without the lock a concurrent share-link creation could insert a row after the bulk delete -> FK error (500).
+        var order = org.mockito.Mockito.inOrder(quoteRepository, historyRepository, shareLinkRepository);
+        order.verify(quoteRepository).findByIdAndAgencyIdForUpdate(1L, 1L);
+        order.verify(historyRepository).deleteByQuoteId(1L);
+        order.verify(shareLinkRepository).deleteByQuoteId(1L);
+        verify(quoteRepository, never()).findByIdAndAgencyId(any(), any());
+    }
+
+    @Test
     void deleteQuote_signed_keepsShareLinks() {
         Quote quote = buildQuote();
         quote.setStatus(QuoteStatus.SIGNED);
@@ -416,6 +432,7 @@ class QuoteServiceImplTest {
     private void stubFind(Quote quote) {
         when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
         when(quoteRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(quote));
+        lenient().when(quoteRepository.findByIdAndAgencyIdForUpdate(1L, 1L)).thenReturn(Optional.of(quote));
     }
 
     private Quote buildQuote() {
