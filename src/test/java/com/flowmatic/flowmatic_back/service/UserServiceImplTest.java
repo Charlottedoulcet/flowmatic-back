@@ -158,6 +158,35 @@ class UserServiceImplTest {
     }
 
     @Test
+    void updateUser_removeSelfAdminRoleWhileChangingEmail_throws() {
+        UserUpdateRequest request = buildUpdateRequest("autre@test.com", Set.of("EMPLOYEE"));
+
+        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> userService.updateUser(1L, request, "admin@test.com"))
+                .isInstanceOf(BadRequestException.class);
+
+        assertThat(admin.getEmail()).isEqualTo("admin@test.com");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void updateUser_emailUsedByAnotherUser_throwsDuplicate() {
+        User employe = buildEmployee(99L, "employe@test.com");
+        UserUpdateRequest request = buildUpdateRequest("pris@test.com", Set.of("EMPLOYEE"));
+
+        when(userRepository.findByEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.of(employe));
+        when(userRepository.existsByEmailAndIdNot("pris@test.com", 99L)).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.updateUser(99L, request, "admin@test.com"))
+                .isInstanceOf(DuplicateResourceException.class);
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
     void updateUser_withoutPassword_doesNotReencodePassword() {
         User employe = buildEmployee(99L, "employe@test.com");
         employe.setRoles(new HashSet<>(Set.of(Role.EMPLOYEE)));

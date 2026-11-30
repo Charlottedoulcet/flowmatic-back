@@ -87,20 +87,25 @@ public class UserServiceImpl implements UserService {
     User user = userRepository.findByIdAndAgencyId(id, currentUser.getAgency().getId())
         .orElseThrow(() -> new ResourceNotFoundException("Employé non trouvé : " + id));
 
+    Set<Role> roles = parseRoles(request.getRoles());
+
+    // Compare by id and before any mutation: a same-request email change must not bypass the guard.
+    if (user.getId().equals(currentUser.getId())
+        && user.getRoles().contains(Role.ADMIN)
+        && !roles.contains(Role.ADMIN)) {
+      throw new BadRequestException("Vous ne pouvez pas vous retirer le rôle administrateur");
+    }
+
+    if (userRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
+      throw new DuplicateResourceException("Email déjà utilisé : " + request.getEmail());
+    }
+
     user.setFirstName(request.getFirstName());
     user.setLastName(request.getLastName());
     user.setEmail(request.getEmail());
 
     if (request.getPassword() != null && !request.getPassword().isBlank()) {
       user.setPassword(passwordEncoder.encode(request.getPassword()));
-    }
-
-    Set<Role> roles = parseRoles(request.getRoles());
-
-    if (user.getEmail().equals(userEmail)
-        && user.getRoles().contains(Role.ADMIN)
-        && !roles.contains(Role.ADMIN)) {
-      throw new BadRequestException("Vous ne pouvez pas vous retirer le rôle administrateur");
     }
 
     user.getRoles().clear();

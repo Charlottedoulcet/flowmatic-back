@@ -94,6 +94,18 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void register_concurrentDuplicate_throwsDuplicateResource() {
+        when(userRepository.existsByEmail("race@agence.com")).thenReturn(false);
+        when(agencyRepository.save(any(Agency.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(passwordEncoder.encode(anyString())).thenReturn("$2a$hash");
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_email"));
+
+        assertThatThrownBy(() -> authService.register(buildRegisterRequest("race@agence.com")))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
     void register_newEmail_passwordIsEncoded() {
         RegisterRequest request = buildRegisterRequest("bob@agence.com");
 

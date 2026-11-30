@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +39,7 @@ public class AuthServiceImpl implements AuthService {
   @Transactional
   public AuthResponse register(RegisterRequest request) {
     if (userRepository.existsByEmail(request.getEmail())) {
-      throw new DuplicateResourceException("Un compte existe déjà avec cet email: " + request.getEmail());
+      throw new DuplicateResourceException("Impossible de créer ce compte");
     }
 
     Agency agency = new Agency();
@@ -52,7 +53,12 @@ public class AuthServiceImpl implements AuthService {
     user.setEmail(request.getEmail());
     user.setPassword(passwordEncoder.encode(request.getPassword()));
     user.setRoles(new HashSet<>(Set.of(Role.ADMIN, Role.EMPLOYEE)));
-    user = userRepository.save(user);
+    try {
+      user = userRepository.save(user);
+    } catch (DataIntegrityViolationException e) {
+      // concurrent registration with the same email slipped past existsByEmail
+      throw new DuplicateResourceException("Impossible de créer ce compte");
+    }
 
     Set<String> roles = user.getRoles().stream()
         .map(role -> "ROLE_" + role.name())
