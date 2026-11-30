@@ -65,25 +65,20 @@ public abstract class QuoteRequestBase {
   @Pattern(regexp = "^(|https://.+)$", message = "L'URL de l'image doit commencer par https://")
   private String coverImageUrl;
 
-  @Valid
   @Size(max = 60, message = "60 jours maximum")
-  private List<QuoteDayRequest> days;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid QuoteDayRequest> days;
 
-  @Valid
   @Size(max = 60, message = "60 inclusions maximum")
-  private List<QuoteInclusionRequest> inclusions;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid QuoteInclusionRequest> inclusions;
 
-  @Valid
   @Size(max = 60, message = "60 conditions de paiement maximum")
-  private List<PaymentConditionRequest> paymentConditions;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid PaymentConditionRequest> paymentConditions;
 
-  @Valid
   @Size(max = 60, message = "60 suppléments maximum")
-  private List<QuoteSupplementRequest> supplements;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid QuoteSupplementRequest> supplements;
 
-  @Valid
   @Size(max = 60, message = "60 hébergements maximum")
-  private List<QuoteAccomodationRequest> accommodations;
+  private List<@NotNull(message = "Un élément de la liste est vide") @Valid QuoteAccomodationRequest> accommodations;
 
   @JsonIgnore
   @AssertTrue(message = "La date de retour doit être postérieure ou égale à la date de départ")

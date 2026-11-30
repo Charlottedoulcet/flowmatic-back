@@ -214,4 +214,19 @@ class QuoteRequestValidationTest {
     s.setCurrency("us");
     assertThat(invalidFields(s)).contains("currency");
   }
+
+  @Test
+  void nullElementInAnyChildList_isRejected() {
+    List<QuoteCreateRequest> requests = List.of(valid(), valid(), valid(), valid(), valid());
+    requests.get(0).setDays(Collections.singletonList(null));
+    requests.get(1).setInclusions(Collections.singletonList(null));
+    requests.get(2).setSupplements(Collections.singletonList(null));
+    requests.get(3).setPaymentConditions(Collections.singletonList(null));
+    requests.get(4).setAccommodations(Collections.singletonList(null));
+    List<String> expected = List.of("days[0].<list element>", "inclusions[0].<list element>", "supplements[0].<list element>",
+        "paymentConditions[0].<list element>", "accommodations[0].<list element>");
+    for (int i = 0; i < requests.size(); i++) {
+      assertThat(invalidFields(requests.get(i))).containsExactly(expected.get(i));
+    }
+  }
 }
