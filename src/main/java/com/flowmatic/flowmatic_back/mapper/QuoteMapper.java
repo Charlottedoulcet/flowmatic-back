@@ -28,6 +28,7 @@ public interface QuoteMapper {
 
   @Mapping(target = "createdById", source = "createdBy.id")
   @Mapping(target = "createdBy", expression = "java(quote.getCreatedBy() != null ? quote.getCreatedBy().getFirstName() + \" \" + quote.getCreatedBy().getLastName() : null)")
+  @Mapping(target = "currency", expression = "java(quote.getCurrency() != null ? quote.getCurrency() : \"EUR\")")
   QuoteListResponse toListResponse(Quote quote);
 
   @Mapping(target = "createdById", source = "createdBy.id")

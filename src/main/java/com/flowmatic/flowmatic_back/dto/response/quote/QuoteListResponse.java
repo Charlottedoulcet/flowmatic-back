@@ -19,6 +19,7 @@ public class QuoteListResponse {
   private String destination;
   private Integer participantCount;
   private BigDecimal pricePerPerson;
+  private String currency;
   private QuoteStatus status;
   private LocalDateTime signedAt;
   private Long createdById;

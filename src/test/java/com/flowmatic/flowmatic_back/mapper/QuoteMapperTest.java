@@ -53,4 +53,15 @@ class QuoteMapperTest {
     assertThat(mapper.toListResponse(quote).getSignedAt()).isEqualTo(t);
     assertThat(mapper.toResponse(quote).getSignedAt()).isEqualTo(t);
   }
+
+  @Test
+  void toListResponse_exposesCurrencyAndDefaultsToEurWhenNull() {
+    Quote usd = new Quote();
+    usd.setCurrency("USD");
+    Quote none = new Quote();
+    none.setCurrency(null);
+
+    assertThat(mapper.toListResponse(usd).getCurrency()).isEqualTo("USD");
+    assertThat(mapper.toListResponse(none).getCurrency()).isEqualTo("EUR");
+  }
 }
