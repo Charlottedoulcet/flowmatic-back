@@ -9,6 +9,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 import com.flowmatic.flowmatic_back.security.filter.JWTAuthenticationFilter;
@@ -20,6 +21,8 @@ import jakarta.servlet.http.HttpServletResponse;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+
+  private static final long MINUTE = 60_000;
 
   private final CustomAuthenticationManager customAuthenticationManager;
   private final CorsConfigurationSource corsConfigurationSource;
@@ -46,8 +49,12 @@ public class SecurityConfig {
     http
         .csrf(csrf -> csrf.disable())
         .cors(cors -> cors.configurationSource(corsConfigurationSource))
-        .addFilterBefore(new RegistrationRateLimitFilter(),
-            JWTAuthenticationFilter.class)
+        .addFilterBefore(RateLimitFilter.forRegistration(
+            new RateLimiter(5, MINUTE, System::currentTimeMillis)), JWTAuthenticationFilter.class)
+        .addFilterBefore(RateLimitFilter.forLogin(
+            new RateLimiter(10, MINUTE, System::currentTimeMillis)), JWTAuthenticationFilter.class)
+        .addFilterAfter(RateLimitFilter.forExtraction(
+            new RateLimiter(10, 60 * MINUTE, System::currentTimeMillis)), AuthorizationFilter.class)
         .authorizeHttpRequests(auth -> auth
             .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
             .requestMatchers("/error").permitAll()

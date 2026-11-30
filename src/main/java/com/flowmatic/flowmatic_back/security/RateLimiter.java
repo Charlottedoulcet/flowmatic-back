@@ -1,0 +1,57 @@
+package com.flowmatic.flowmatic_back.security;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
+
+/** Sliding-window limiter: at most {@code max} hits per key within {@code windowMs}. */
+public class RateLimiter {
+
+  private final int max;
+  private final long windowMs;
+  private final LongSupplier clock;
+  private final ConcurrentHashMap<String, Deque<Long>> hits = new ConcurrentHashMap<>();
+  private volatile long lastSweep;
+
+  public RateLimiter(int max, long windowMs, LongSupplier clock) {
+    this.max = max;
+    this.windowMs = windowMs;
+    this.clock = clock;
+    this.lastSweep = clock.getAsLong();
+  }
+
+  public boolean tryAcquire(String key) {
+    long now = clock.getAsLong();
+    sweep(now);
+    Deque<Long> timestamps = hits.computeIfAbsent(key, k -> new ArrayDeque<>());
+    synchronized (timestamps) {
+      while (!timestamps.isEmpty() && now - timestamps.peekFirst() > windowMs) {
+        timestamps.pollFirst();
+      }
+      if (timestamps.size() >= max) {
+        return false;
+      }
+      timestamps.addLast(now);
+      return true;
+    }
+  }
+
+  int size() {
+    return hits.size();
+  }
+
+  // ponytail: in-memory, per-instance, memory bounded by distinct keys seen in one window (swept once per
+  // window). Swap for a shared store (Redis/Bucket4j) when running several instances.
+  private void sweep(long now) {
+    if (now - lastSweep <= windowMs) {
+      return;
+    }
+    lastSweep = now;
+    hits.entrySet().removeIf(e -> {
+      synchronized (e.getValue()) {
+        return e.getValue().isEmpty() || now - e.getValue().peekLast() > windowMs;
+      }
+    });
+  }
+}
