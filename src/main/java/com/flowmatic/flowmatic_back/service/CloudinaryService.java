@@ -3,6 +3,8 @@ package com.flowmatic.flowmatic_back.service;
 import java.util.Map;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -17,6 +19,8 @@ import jakarta.annotation.PostConstruct;
 @Service
 public class CloudinaryService {
 
+  private static final Logger log = LoggerFactory.getLogger(CloudinaryService.class);
+  private static final String UPLOAD_FAILURE = "L'envoi de l'image a échoué. Veuillez réessayer.";
   private static final Set<String> ALLOWED_IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
   private static final long MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -36,7 +40,8 @@ public class CloudinaryService {
     this.cloudinary = new Cloudinary(ObjectUtils.asMap(
         "cloud_name", cloudName,
         "api_key", apiKey,
-        "api_secret", apiSecret));
+        "api_secret", apiSecret,
+        "timeout", 30));
   }
 
   public String uploadImage(MultipartFile file) {
@@ -53,10 +58,22 @@ public class CloudinaryService {
           file.getBytes(),
           ObjectUtils.asMap("folder", "Final Project Flowmatic/logos"));
 
-      return (String) result.get("secure_url");
+      return secureUrl(result);
 
+    } catch (CloudinaryUploadException e) {
+      throw e;
     } catch (Exception e) {
-      throw new CloudinaryUploadException("Erreur upload image : " + e.getMessage());
+      log.warn("Cloudinary upload failed: {}", e.getMessage());
+      throw new CloudinaryUploadException(UPLOAD_FAILURE, e);
     }
+  }
+
+  static String secureUrl(Map<String, Object> result) {
+    Object url = result == null ? null : result.get("secure_url");
+    if (!(url instanceof String s) || s.isBlank()) {
+      log.warn("Cloudinary response has no secure_url");
+      throw new CloudinaryUploadException(UPLOAD_FAILURE);
+    }
+    return s;
   }
 }
