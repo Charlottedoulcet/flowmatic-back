@@ -2,6 +2,7 @@ package com.flowmatic.flowmatic_back.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -11,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Year;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +29,10 @@ import com.flowmatic.flowmatic_back.dto.request.quote.QuoteCreateRequest;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteResponse;
 import com.flowmatic.flowmatic_back.entity.Agency;
 import com.flowmatic.flowmatic_back.entity.Quote;
+import com.flowmatic.flowmatic_back.entity.QuoteStatusHistory;
+import com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatusHistoryResponse;
+import com.flowmatic.flowmatic_back.repository.QuoteStatusHistoryRepository;
+import org.mockito.ArgumentCaptor;
 import com.flowmatic.flowmatic_back.entity.User;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteUpdateRequest;
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
@@ -48,6 +54,9 @@ class QuoteServiceImplTest {
 
     @Mock
     private QuoteMapper quoteMapper;
+
+    @Mock
+    private QuoteStatusHistoryRepository historyRepository;
 
     @InjectMocks
     private QuoteServiceImpl quoteService;
@@ -247,6 +256,134 @@ class QuoteServiceImplTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Un devis signé ou payé ne peut pas être supprimé");
         verify(quoteRepository, never()).delete(quote);
+    }
+
+    @Test
+    void createQuote_recordsCreationHistoryFromNullToPending() {
+        Quote quote = new Quote();
+        quote.setAgency(agency);
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+        when(quoteMapper.toEntity(any(), any(), any())).thenReturn(quote);
+        when(quoteRepository.save(quote)).thenAnswer(inv -> {
+            quote.setId(42L);
+            return quote;
+        });
+
+        quoteService.createQuote(buildCreateRequest(), "employe@test.com");
+
+        QuoteStatusHistory entry = savedHistory();
+        assertThat(entry.getQuote()).isSameAs(quote);
+        assertThat(entry.getFromStatus()).isNull();
+        assertThat(entry.getToStatus()).isEqualTo(QuoteStatus.PENDING);
+        assertThat(entry.getChangedBy()).isSameAs(user);
+        assertThat(entry.getChangedAt()).isNotNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "PENDING,SENT", "SENT,SIGNED", "SIGNED,PAID", "PENDING,CANCELLED", "SIGNED,CANCELLED" })
+    void updateStatus_validTransition_recordsHistory(QuoteStatus from, QuoteStatus to) {
+        Quote quote = buildQuote();
+        quote.setStatus(from);
+        stubFind(quote);
+        when(quoteRepository.save(quote)).thenReturn(quote);
+
+        quoteService.updateStatus(1L, to, "employe@test.com");
+
+        QuoteStatusHistory entry = savedHistory();
+        assertThat(entry.getQuote()).isSameAs(quote);
+        assertThat(entry.getFromStatus()).isEqualTo(from);
+        assertThat(entry.getToStatus()).isEqualTo(to);
+        assertThat(entry.getChangedBy()).isSameAs(user);
+        assertThat(entry.getChangedAt()).isNotNull();
+    }
+
+    @Test
+    void updateStatus_invalidTransition_recordsNoHistory() {
+        Quote quote = buildQuote();
+        quote.setStatus(QuoteStatus.PAID);
+        stubFind(quote);
+
+        assertThatThrownBy(() -> quoteService.updateStatus(1L, QuoteStatus.SENT, "employe@test.com"))
+                .isInstanceOf(InvalidStatusTransitionException.class);
+
+        verify(historyRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteQuote_deletesItsHistory() {
+        Quote quote = buildQuote();
+        stubFind(quote);
+
+        quoteService.deleteQuote(1L, "employe@test.com");
+
+        verify(historyRepository).deleteByQuoteId(1L);
+        verify(quoteRepository).delete(quote);
+    }
+
+    @Test
+    void deleteQuote_signed_keepsHistory() {
+        Quote quote = buildQuote();
+        quote.setStatus(QuoteStatus.SIGNED);
+        stubFind(quote);
+
+        assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
+                .isInstanceOf(BadRequestException.class);
+
+        verify(historyRepository, never()).deleteByQuoteId(any());
+    }
+
+    @Test
+    void getHistory_mapsEntriesAndExposesOnlyIdAndNames() {
+        Quote quote = buildQuote();
+        stubFind(quote);
+        QuoteStatusHistory created = history(null, QuoteStatus.PENDING, user, LocalDateTime.of(2026, 1, 1, 9, 0));
+        QuoteStatusHistory sent = history(QuoteStatus.PENDING, QuoteStatus.SENT, null, LocalDateTime.of(2026, 1, 2, 9, 0));
+        when(historyRepository.findByQuoteIdOrderByChangedAtAscIdAsc(1L)).thenReturn(List.of(created, sent));
+
+        List<QuoteStatusHistoryResponse> result = quoteService.getHistory(1L, "employe@test.com");
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).fromStatus()).isNull();
+        assertThat(result.get(0).toStatus()).isEqualTo(QuoteStatus.PENDING);
+        assertThat(result.get(0).changedAt()).isEqualTo(LocalDateTime.of(2026, 1, 1, 9, 0));
+        assertThat(result.get(0).changedBy().id()).isEqualTo(10L);
+        assertThat(result.get(0).changedBy().firstName()).isEqualTo("Alice");
+        assertThat(result.get(0).changedBy().lastName()).isEqualTo("Dupont");
+        assertThat(result.get(1).fromStatus()).isEqualTo(QuoteStatus.PENDING);
+        assertThat(result.get(1).changedBy()).isNull();
+    }
+
+    @Test
+    void getHistory_quoteWithoutHistory_returnsEmptyList() {
+        stubFind(buildQuote());
+        when(historyRepository.findByQuoteIdOrderByChangedAtAscIdAsc(1L)).thenReturn(List.of());
+
+        assertThat(quoteService.getHistory(1L, "employe@test.com")).isEmpty();
+    }
+
+    @Test
+    void getHistory_otherAgency_throwsNotFound() {
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
+        when(quoteRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> quoteService.getHistory(99L, "employe@test.com"))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(historyRepository, never()).findByQuoteIdOrderByChangedAtAscIdAsc(any());
+    }
+
+    private QuoteStatusHistory savedHistory() {
+        ArgumentCaptor<QuoteStatusHistory> captor = ArgumentCaptor.forClass(QuoteStatusHistory.class);
+        verify(historyRepository).save(captor.capture());
+        return captor.getValue();
+    }
+
+    private QuoteStatusHistory history(QuoteStatus from, QuoteStatus to, User by, LocalDateTime at) {
+        QuoteStatusHistory h = new QuoteStatusHistory();
+        h.setFromStatus(from);
+        h.setToStatus(to);
+        h.setChangedBy(by);
+        h.setChangedAt(at);
+        return h;
     }
 
     private void stubFind(Quote quote) {

@@ -6,6 +6,8 @@ import com.flowmatic.flowmatic_back.dto.response.PagedResponse;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteListResponse;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatsResponse;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteResponse;
+import com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatusHistoryResponse;
+import java.util.List;
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
 
 public interface QuoteService {
@@ -24,5 +26,7 @@ public interface QuoteService {
   public QuoteResponse updateQuote(Long id, QuoteUpdateRequest request, String userEmail);
 
   public void deleteQuote(Long id, String userEmail);
+
+  public List<QuoteStatusHistoryResponse> getHistory(Long id, String userEmail);
 
 }

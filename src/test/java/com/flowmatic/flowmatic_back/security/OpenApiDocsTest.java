@@ -66,6 +66,8 @@ class OpenApiDocsTest {
         .andExpect(jsonPath("$.paths['/api/quotes'].get.responses", hasKey("400")))
         .andExpect(jsonPath("$.paths", hasKey("/api/quotes/{id}")))
         .andExpect(jsonPath("$.paths", hasKey("/api/quotes/{id}/status")))
+        .andExpect(jsonPath("$.paths", hasKey("/api/quotes/{id}/history")))
+        .andExpect(jsonPath("$.paths['/api/quotes/{id}/history'].get.responses", hasKey("404")))
         .andExpect(jsonPath("$.paths", hasKey("/api/quotes/extract")))
         .andExpect(jsonPath("$.paths", hasKey("/api/users")))
         .andExpect(jsonPath("$.paths", hasKey("/api/users/{id}")))
