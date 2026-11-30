@@ -1,10 +1,11 @@
 package com.flowmatic.flowmatic_back.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -26,7 +27,10 @@ import org.springframework.web.multipart.MultipartFile;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteCreateRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteUpdateRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.StatusUpdateRequest;
+import com.flowmatic.flowmatic_back.dto.response.PagedResponse;
 import com.flowmatic.flowmatic_back.dto.response.quote.ExtractionResponse;
+import com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatsResponse;
+import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteListResponse;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteResponse;
 import com.flowmatic.flowmatic_back.service.PdfExtractionService;
@@ -49,14 +53,41 @@ public class QuoteController {
 
   @GetMapping
   @PreAuthorize("hasRole('EMPLOYEE')")
-  @Operation(summary = "List the agency quotes")
+  @Operation(summary = "Search the agency quotes (filters + pagination, newest first)")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "OK"),
+      @ApiResponse(responseCode = "400", description = "Invalid status, scope, page or size"),
       @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
       @ApiResponse(responseCode = "403", description = "Role not allowed") })
-  public ResponseEntity<List<QuoteListResponse>> getAllQuotes(Authentication auth) {
+  public ResponseEntity<PagedResponse<QuoteListResponse>> getAllQuotes(
+      @Parameter(description = "Only quotes with this status") @RequestParam(required = false) QuoteStatus status,
+      @Parameter(description = "Case-insensitive text searched in client name, client email, destination and reference number")
+      @RequestParam(required = false) String q,
+      @Parameter(description = "mine = quotes created by the caller, all = whole agency (default)",
+          schema = @Schema(allowableValues = { "mine", "all" }))
+      @RequestParam(required = false) String scope,
+      @Parameter(description = "0-based page index") @RequestParam(defaultValue = "0") int page,
+      @Parameter(description = "Page size, 1 to 50") @RequestParam(defaultValue = "10") int size,
+      Authentication auth) {
 
-    return ResponseEntity.ok(quoteService.getAllByAgency(auth.getName()));
+    return ResponseEntity.ok(quoteService.search(auth.getName(), status, q, scope, page, size));
+  }
+
+  @GetMapping("/stats")
+  @PreAuthorize("hasRole('EMPLOYEE')")
+  @Operation(summary = "Quote counts per status and PAID revenue per currency (price x participants)")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OK"),
+      @ApiResponse(responseCode = "400", description = "Invalid scope"),
+      @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
+      @ApiResponse(responseCode = "403", description = "Role not allowed") })
+  public ResponseEntity<QuoteStatsResponse> getStats(
+      @Parameter(description = "mine = quotes created by the caller, all = whole agency (default)",
+          schema = @Schema(allowableValues = { "mine", "all" }))
+      @RequestParam(required = false) String scope,
+      Authentication auth) {
+
+    return ResponseEntity.ok(quoteService.getStats(auth.getName(), scope));
   }
 
   @PatchMapping("/{id}/status")

@@ -2,9 +2,17 @@ package com.flowmatic.flowmatic_back.service;
 
 import java.time.LocalDateTime;
 import java.time.Year;
+import java.math.BigDecimal;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.Set;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,7 +23,9 @@ import com.flowmatic.flowmatic_back.dto.request.quote.QuoteDayRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteInclusionRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteSupplementRequest;
 import com.flowmatic.flowmatic_back.dto.request.quote.QuoteUpdateRequest;
+import com.flowmatic.flowmatic_back.dto.response.PagedResponse;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteListResponse;
+import com.flowmatic.flowmatic_back.dto.response.quote.QuoteStatsResponse;
 import com.flowmatic.flowmatic_back.dto.response.quote.QuoteResponse;
 import com.flowmatic.flowmatic_back.entity.PaymentCondition;
 import com.flowmatic.flowmatic_back.entity.Quote;
@@ -30,6 +40,7 @@ import com.flowmatic.flowmatic_back.exception.InvalidStatusTransitionException;
 import com.flowmatic.flowmatic_back.exception.ResourceNotFoundException;
 import com.flowmatic.flowmatic_back.mapper.QuoteMapper;
 import com.flowmatic.flowmatic_back.repository.QuoteRepository;
+import com.flowmatic.flowmatic_back.repository.QuoteSpecifications;
 import com.flowmatic.flowmatic_back.repository.UserRepository;
 
 @Service
@@ -45,14 +56,53 @@ public class QuoteServiceImpl implements QuoteService {
     this.quoteMapper = quoteMapper;
   }
 
+  private static final int MAX_PAGE_SIZE = 50;
+
   @Override
   @Transactional(readOnly = true)
-  public List<QuoteListResponse> getAllByAgency(String userEmail) {
+  public PagedResponse<QuoteListResponse> search(String userEmail, QuoteStatus status, String q, String scope,
+      int page, int size) {
     User user = findUserByEmail(userEmail);
-    return quoteRepository.findByAgencyIdWithCreatedBy(user.getAgency().getId())
-        .stream()
-        .map(quoteMapper::toListResponse)
-        .toList();
+    boolean mine = isMine(scope);
+    if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+      throw new BadRequestException("Paramètres de pagination invalides : page ≥ 0 et size entre 1 et " + MAX_PAGE_SIZE + ".");
+    }
+    Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+    Specification<Quote> spec = QuoteSpecifications.search(
+        user.getAgency().getId(), mine ? user.getId() : null, status, q);
+    return PagedResponse.of(quoteRepository.findAll(spec, pageable), quoteMapper::toListResponse);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public QuoteStatsResponse getStats(String userEmail, String scope) {
+    User user = findUserByEmail(userEmail);
+    Long agencyId = user.getAgency().getId();
+    boolean mine = isMine(scope);
+    List<Object[]> counts = mine ? quoteRepository.countByStatusForCreator(agencyId, user.getId())
+        : quoteRepository.countByStatusForAgency(agencyId);
+    List<Object[]> revenue = mine ? quoteRepository.paidRevenueForCreator(agencyId, user.getId())
+        : quoteRepository.paidRevenueForAgency(agencyId);
+
+    Map<QuoteStatus, Long> byStatus = new EnumMap<>(QuoteStatus.class);
+    for (QuoteStatus s : QuoteStatus.values()) {
+      byStatus.put(s, 0L);
+    }
+    counts.forEach(row -> byStatus.put((QuoteStatus) row[0], (Long) row[1]));
+    Map<String, BigDecimal> byCurrency = new TreeMap<>();
+    // a null currency means the entity default
+    revenue.forEach(row -> byCurrency.merge(row[0] == null ? "EUR" : (String) row[0], (BigDecimal) row[1], BigDecimal::add));
+    return new QuoteStatsResponse(byStatus.values().stream().mapToLong(Long::longValue).sum(), byStatus, byCurrency);
+  }
+
+  private static boolean isMine(String scope) {
+    if (scope == null || scope.equalsIgnoreCase("all")) {
+      return false;
+    }
+    if (scope.equalsIgnoreCase("mine")) {
+      return true;
+    }
+    throw new BadRequestException("Paramètre scope invalide : « mine » ou « all » attendu.");
   }
 
   @Override

@@ -60,6 +60,10 @@ class OpenApiDocsTest {
         .andExpect(jsonPath("$.paths", hasKey("/api/auth/login")))
         .andExpect(jsonPath("$.paths", hasKey("/api/auth/register")))
         .andExpect(jsonPath("$.paths", hasKey("/api/quotes")))
+        .andExpect(jsonPath("$.paths", hasKey("/api/quotes/stats")))
+        .andExpect(jsonPath("$.paths['/api/quotes'].get.parameters[*].name",
+            org.hamcrest.Matchers.hasItems("status", "q", "scope", "page", "size")))
+        .andExpect(jsonPath("$.paths['/api/quotes'].get.responses", hasKey("400")))
         .andExpect(jsonPath("$.paths", hasKey("/api/quotes/{id}")))
         .andExpect(jsonPath("$.paths", hasKey("/api/quotes/{id}/status")))
         .andExpect(jsonPath("$.paths", hasKey("/api/quotes/extract")))
