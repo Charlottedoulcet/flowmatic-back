@@ -2,7 +2,14 @@ package com.flowmatic.flowmatic_back.security;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import org.springframework.security.core.Authentication;
@@ -23,35 +30,54 @@ import jakarta.servlet.http.HttpServletResponse;
 /** Answers 429 when a POST to one given path exceeds its {@link RateLimiter}. */
 public class RateLimitFilter extends OncePerRequestFilter {
 
-  private final String path;
-  private final RateLimiter limiter;
-  private final boolean keyNeedsBody;
-  private final Function<HttpServletRequest, String> keyFn;
+  private static final ObjectMapper MAPPER = new ObjectMapper();
+  private static final AtomicInteger INSTANCES = new AtomicInteger();
 
-  private RateLimitFilter(String path, RateLimiter limiter, boolean keyNeedsBody,
-      Function<HttpServletRequest, String> keyFn) {
+  /** One limiter plus how to derive its key from a request. */
+  private record Rule(RateLimiter limiter, Function<HttpServletRequest, String> keyFn) { }
+
+  private final String path;
+  private final boolean keyNeedsBody;
+  private final List<Rule> rules;
+  private final String alreadyFiltered = RateLimitFilter.class.getName() + "." + INSTANCES.incrementAndGet();
+
+  private RateLimitFilter(String path, boolean keyNeedsBody, Rule... rules) {
     this.path = path;
-    this.limiter = limiter;
     this.keyNeedsBody = keyNeedsBody;
-    this.keyFn = keyFn;
+    this.rules = List.of(rules);
+  }
+
+  // The default attribute name is per filter class, so several instances in one chain would skip each other.
+  @Override
+  protected String getAlreadyFilteredAttributeName() {
+    return alreadyFiltered;
   }
 
   public static RateLimitFilter forRegistration(RateLimiter limiter) {
-    return new RateLimitFilter("/api/auth/register", limiter, false, RateLimitFilter::clientIp);
+    return new RateLimitFilter("/api/auth/register", false, new Rule(limiter, RateLimitFilter::clientIp));
   }
 
-  /** Key = IP + email, so one attacker cannot brute-force an account and one office NAT is not locked out. */
-  public static RateLimitFilter forLogin(RateLimiter limiter) {
-    return new RateLimitFilter("/api/auth/login", limiter, true,
-        req -> clientIp(req) + "|" + emailOf(req).toLowerCase());
+  /**
+   * Two limits: IP + email (one attacker cannot brute-force an account, one office NAT is not locked out)
+   * and IP alone (rotating emails from one IP, e.g. credential stuffing, cannot dodge the first limit).
+   * The email is hashed so the key has a fixed size whatever the client sends.
+   */
+  public static RateLimitFilter forLogin(RateLimiter perIpAndEmail, RateLimiter perIp) {
+    return new RateLimitFilter("/api/auth/login", true,
+        new Rule(perIpAndEmail, req -> clientIp(req) + "|" + sha256(emailOf(req).toLowerCase(Locale.ROOT))),
+        new Rule(perIp, RateLimitFilter::clientIp));
   }
 
   /** Must run after authentication: key = authenticated user (the endpoint calls a paid API). */
   public static RateLimitFilter forExtraction(RateLimiter limiter) {
-    return new RateLimitFilter("/api/quotes/extract", limiter, false, req -> {
+    return new RateLimitFilter("/api/quotes/extract", false, new Rule(limiter, req -> {
       Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-      return auth != null ? auth.getName() : clientIp(req);
-    });
+      if (auth == null) {
+        return clientIp(req);
+      }
+      // user id, not email: an email can change, the id cannot
+      return auth.getPrincipal() instanceof UserDetail d ? "user:" + d.getUser().getId() : auth.getName();
+    }));
   }
 
   // Raw socket address. Behind a reverse proxy set server.forward-headers-strategy=native (or framework):
@@ -62,10 +88,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
   private static String emailOf(HttpServletRequest request) {
     try {
-      JsonNode email = new ObjectMapper().readTree(request.getInputStream()).get("email");
+      JsonNode email = MAPPER.readTree(request.getInputStream()).get("email");
       return email != null && email.isTextual() ? email.asText() : "";
     } catch (IOException e) {
       return "";
+    }
+  }
+
+  private static String sha256(String value) {
+    try {
+      return HexFormat.of().formatHex(
+          MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e); // SHA-256 is mandatory in every JVM
     }
   }
 
@@ -77,7 +112,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
       return;
     }
     HttpServletRequest effective = keyNeedsBody ? new CachedBodyRequest(request) : request;
-    if (!limiter.tryAcquire(keyFn.apply(effective))) {
+    boolean allowed = true;
+    for (Rule rule : rules) {
+      allowed &= rule.limiter().tryAcquire(rule.keyFn().apply(effective));
+    }
+    if (!allowed) {
       response.setStatus(429);
       response.setContentType("application/json;charset=UTF-8");
       response.getWriter().write("{\"status\":429,\"error\":\"Too Many Requests\","
