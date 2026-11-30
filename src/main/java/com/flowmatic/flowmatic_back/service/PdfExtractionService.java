@@ -9,6 +9,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -22,6 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowmatic.flowmatic_back.dto.response.quote.ExtractionResponse;
 import com.flowmatic.flowmatic_back.exception.BadRequestException;
 import com.flowmatic.flowmatic_back.exception.ExtractionFailedException;
+import com.flowmatic.flowmatic_back.exception.LogSafe;
 
 @Service
 public class PdfExtractionService {
@@ -39,12 +41,22 @@ public class PdfExtractionService {
   private static final String API_URL = "https://api.anthropic.com/v1/messages";
   private static final long MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024;
 
+  @Autowired
   public PdfExtractionService(ObjectMapper objectMapper) {
+    this(objectMapper, defaultClient());
+  }
+
+  /** Lets tests inject a RestClient bound to a mock server. */
+  PdfExtractionService(ObjectMapper objectMapper, RestClient restClient) {
+    this.restClient = restClient;
+    this.objectMapper = objectMapper;
+  }
+
+  private static RestClient defaultClient() {
     SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
     factory.setConnectTimeout(Duration.ofSeconds(10));
     factory.setReadTimeout(Duration.ofSeconds(180));
-    this.restClient = RestClient.builder().requestFactory(factory).build();
-    this.objectMapper = objectMapper;
+    return RestClient.builder().requestFactory(factory).build();
   }
 
   public ExtractionResponse extractFromPdf(MultipartFile file) {
@@ -90,7 +102,7 @@ public class PdfExtractionService {
       return parseResponse(rawResponse);
 
     } catch (IOException | RestClientException e) {
-      log.warn("PDF extraction call failed: {}", e.getMessage());
+      log.warn("PDF extraction call failed: {}", LogSafe.describe(e));
       throw new ExtractionFailedException(GENERIC_FAILURE, e);
     }
   }

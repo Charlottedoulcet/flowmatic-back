@@ -13,6 +13,7 @@ import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import com.flowmatic.flowmatic_back.exception.BadRequestException;
 import com.flowmatic.flowmatic_back.exception.CloudinaryUploadException;
+import com.flowmatic.flowmatic_back.exception.LogSafe;
 
 import jakarta.annotation.PostConstruct;
 
@@ -63,7 +64,7 @@ public class CloudinaryService {
     } catch (CloudinaryUploadException e) {
       throw e;
     } catch (Exception e) {
-      log.warn("Cloudinary upload failed: {}", e.getMessage());
+      log.warn("Cloudinary upload failed: {}", LogSafe.describe(e));
       throw new CloudinaryUploadException(UPLOAD_FAILURE, e);
     }
   }
