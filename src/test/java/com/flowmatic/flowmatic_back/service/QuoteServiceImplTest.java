@@ -58,6 +58,9 @@ class QuoteServiceImplTest {
     @Mock
     private QuoteStatusHistoryRepository historyRepository;
 
+    @Mock
+    private com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository shareLinkRepository;
+
     @InjectMocks
     private QuoteServiceImpl quoteService;
 
@@ -318,6 +321,30 @@ class QuoteServiceImplTest {
 
         verify(historyRepository).deleteByQuoteId(1L);
         verify(quoteRepository).delete(quote);
+    }
+
+    @Test
+    void deleteQuote_deletesItsShareLinks_beforeTheQuote() {
+        Quote quote = buildQuote();
+        stubFind(quote);
+
+        quoteService.deleteQuote(1L, "employe@test.com");
+
+        var order = org.mockito.Mockito.inOrder(shareLinkRepository, quoteRepository);
+        order.verify(shareLinkRepository).deleteByQuoteId(1L);
+        order.verify(quoteRepository).delete(quote);
+    }
+
+    @Test
+    void deleteQuote_signed_keepsShareLinks() {
+        Quote quote = buildQuote();
+        quote.setStatus(QuoteStatus.SIGNED);
+        stubFind(quote);
+
+        assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
+                .isInstanceOf(BadRequestException.class);
+
+        verify(shareLinkRepository, never()).deleteByQuoteId(any());
     }
 
     @Test

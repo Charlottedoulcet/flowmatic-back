@@ -53,9 +53,12 @@ public class QuoteServiceImpl implements QuoteService {
   private final UserRepository userRepository;
   private final QuoteMapper quoteMapper;
   private final QuoteStatusHistoryRepository historyRepository;
+  private final com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository shareLinkRepository;
 
   public QuoteServiceImpl(QuoteRepository quoteRepository, UserRepository userRepository, QuoteMapper quoteMapper,
-      QuoteStatusHistoryRepository historyRepository) {
+      QuoteStatusHistoryRepository historyRepository,
+      com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository shareLinkRepository) {
+    this.shareLinkRepository = shareLinkRepository;
     this.quoteRepository = quoteRepository;
     this.userRepository = userRepository;
     this.quoteMapper = quoteMapper;
@@ -177,6 +180,7 @@ public class QuoteServiceImpl implements QuoteService {
       throw new BadRequestException("Un devis signé ou payé ne peut pas être supprimé");
     }
     historyRepository.deleteByQuoteId(quote.getId());
+    shareLinkRepository.deleteByQuoteId(quote.getId());
     quoteRepository.delete(quote);
   }
 
