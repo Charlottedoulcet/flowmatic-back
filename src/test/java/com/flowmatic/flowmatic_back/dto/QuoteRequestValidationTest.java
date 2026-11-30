@@ -274,4 +274,14 @@ class QuoteRequestValidationTest {
     s.setPricePerPerson(BigDecimal.ZERO);
     assertThat(validator.validate(s)).isEmpty();
   }
+
+  @Test
+  void supplementTotalPrice_mustNotBeNegative() {
+    QuoteSupplementRequest s = new QuoteSupplementRequest();
+    s.setDescription("Single");
+    s.setTotalPrice(new BigDecimal("-1.00"));
+    assertThat(invalidFields(s)).containsExactly("totalPrice");
+    s.setTotalPrice(BigDecimal.ZERO);
+    assertThat(validator.validate(s)).isEmpty();
+  }
 }

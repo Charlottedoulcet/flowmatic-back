@@ -23,6 +23,7 @@ public class QuoteSupplementRequest {
   private BigDecimal pricePerPerson;
 
   @DecimalMax(value = "99999999.99", message = "Le prix total ne peut pas dépasser 99 999 999,99")
+  @DecimalMin(value = "0", message = "Le prix total ne peut pas être négatif")
   private BigDecimal totalPrice;
 
   @Pattern(regexp = "[A-Z]{3}", message = "La devise doit comporter 3 lettres majuscules (ex. EUR)")
