@@ -23,7 +23,7 @@ public class UserUpdateRequest {
   @NotBlank
   private String email;
 
-  @Size(min = 6)
+  @Size(min = 8, message = "Le mot de passe doit contenir au moins 8 caractères")
   private String password;
 
   @NotEmpty

@@ -24,7 +24,7 @@ public class UserCreateRequest {
   private String email;
 
   @NotBlank
-  @Size(min = 6)
+  @Size(min = 8, message = "Le mot de passe doit contenir au moins 8 caractères")
   private String password;
 
   @NotEmpty
