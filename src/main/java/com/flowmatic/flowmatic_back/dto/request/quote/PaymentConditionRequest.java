@@ -6,6 +6,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -14,6 +15,7 @@ import lombok.NoArgsConstructor;
 public class PaymentConditionRequest {
 
   @NotBlank(message = "La desription est obligatoire")
+  @Size(max = 500)
   private String description;
 
   @NotNull(message = "Le pourcentage est obligatoire")
@@ -22,6 +24,7 @@ public class PaymentConditionRequest {
   private BigDecimal percentage;
 
   @NotBlank(message = "La date d'échéance est obligatoire")
+  @Size(max = 255)
   private String dueDateDescription;
 
 }
