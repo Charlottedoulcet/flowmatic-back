@@ -76,7 +76,7 @@ class QuoteServiceImplTest {
         quote.setAgency(agency);
         QuoteResponse expectedResponse = new QuoteResponse();
 
-        when(userRepository.findByEmail("employe@test.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
         when(quoteMapper.toEntity(request, agency, user)).thenReturn(quote);
         when(quoteRepository.save(quote)).thenAnswer(inv -> {
             Quote q = inv.getArgument(0);
@@ -96,7 +96,7 @@ class QuoteServiceImplTest {
 
     @Test
     void createQuote_unknownEmail_throws() {
-        when(userRepository.findByEmail("inconnu@test.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("inconnu@test.com")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> quoteService.createQuote(buildCreateRequest(), "inconnu@test.com"))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -106,7 +106,7 @@ class QuoteServiceImplTest {
     void deleteQuote_ownAgency_deletesSuccessfully() {
         Quote quote = buildQuote();
 
-        when(userRepository.findByEmail("employe@test.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
         when(quoteRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(quote));
 
         quoteService.deleteQuote(1L, "employe@test.com");
@@ -116,7 +116,7 @@ class QuoteServiceImplTest {
 
     @Test
     void deleteQuote_otherAgency_throws() {
-        when(userRepository.findByEmail("employe@test.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
         when(quoteRepository.findByIdAndAgencyId(99L, 1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> quoteService.deleteQuote(99L, "employe@test.com"))
@@ -250,7 +250,7 @@ class QuoteServiceImplTest {
     }
 
     private void stubFind(Quote quote) {
-        when(userRepository.findByEmail("employe@test.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
         when(quoteRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(quote));
     }
 

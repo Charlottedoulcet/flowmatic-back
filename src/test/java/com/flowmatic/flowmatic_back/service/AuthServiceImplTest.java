@@ -63,7 +63,7 @@ class AuthServiceImplTest {
         savedUser.setAgency(savedAgency);
         savedUser.setRoles(Set.of(Role.ADMIN, Role.EMPLOYEE));
 
-        when(userRepository.existsByEmail("alice@agence.com")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("alice@agence.com")).thenReturn(false);
         when(agencyRepository.save(any(Agency.class))).thenReturn(savedAgency);
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$hash");
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
@@ -84,7 +84,7 @@ class AuthServiceImplTest {
 
     @Test
     void register_duplicateEmail_throws() {
-        when(userRepository.existsByEmail("existant@agence.com")).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase("existant@agence.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(buildRegisterRequest("existant@agence.com")))
                 .isInstanceOf(DuplicateResourceException.class);
@@ -95,7 +95,7 @@ class AuthServiceImplTest {
 
     @Test
     void register_concurrentDuplicate_throwsDuplicateResource() {
-        when(userRepository.existsByEmail("race@agence.com")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("race@agence.com")).thenReturn(false);
         when(agencyRepository.save(any(Agency.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("$2a$hash");
         when(userRepository.save(any(User.class)))
@@ -120,7 +120,7 @@ class AuthServiceImplTest {
         savedUser.setAgency(savedAgency);
         savedUser.setRoles(Set.of(Role.ADMIN, Role.EMPLOYEE));
 
-        when(userRepository.existsByEmail("bob@agence.com")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("bob@agence.com")).thenReturn(false);
         when(agencyRepository.save(any(Agency.class))).thenReturn(savedAgency);
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$hashed");
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
@@ -145,7 +145,7 @@ class AuthServiceImplTest {
 
     @Test
     void register_mixedCaseEmail_isTrimmedLowercasedForDuplicateCheckAndStorage() {
-        when(userRepository.existsByEmail("bob@x.com")).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase("bob@x.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(buildRegisterRequest("  Bob@X.com ")))
                 .isInstanceOf(DuplicateResourceException.class);
@@ -153,7 +153,7 @@ class AuthServiceImplTest {
 
     @Test
     void register_mixedCaseEmail_isStoredLowercase() {
-        when(userRepository.existsByEmail("bob@x.com")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("bob@x.com")).thenReturn(false);
         when(agencyRepository.save(any(Agency.class))).thenAnswer(inv -> {
             Agency a = inv.getArgument(0);
             a.setId(1L);
@@ -167,5 +167,16 @@ class AuthServiceImplTest {
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(captor.capture());
         assertThat(captor.getValue().getEmail()).isEqualTo("bob@x.com");
+    }
+
+    @Test
+    void register_lowercaseTwinOfLegacyMixedCaseEmail_isRejected() {
+        // the DB row is "Alice@Example.com"; the case-insensitive existence check finds it
+        when(userRepository.existsByEmailIgnoreCase("alice@example.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(buildRegisterRequest("alice@example.com")))
+                .isInstanceOf(DuplicateResourceException.class);
+
+        verify(userRepository, never()).save(any());
     }
 }

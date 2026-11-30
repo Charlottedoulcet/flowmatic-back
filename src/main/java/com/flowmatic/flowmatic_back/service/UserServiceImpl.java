@@ -44,7 +44,7 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-    return userRepository.findByEmail(Emails.normalize(email))
+    return userRepository.findByEmailIgnoreCase(Emails.normalize(email))
         .map(UserDetail::new)
         .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
   }
@@ -65,7 +65,7 @@ public class UserServiceImpl implements UserService {
     User currentUser = findUserByEmail(userEmail);
 
     String email = Emails.normalize(request.getEmail());
-    if (userRepository.existsByEmail(email)) {
+    if (userRepository.existsByEmailIgnoreCase(email)) {
       throw new DuplicateResourceException("Email déjà utilisé : " + email);
     }
 
@@ -99,7 +99,7 @@ public class UserServiceImpl implements UserService {
     }
 
     String email = Emails.normalize(request.getEmail());
-    if (userRepository.existsByEmailAndIdNot(email, id)) {
+    if (userRepository.existsByEmailIgnoreCaseAndIdNot(email, id)) {
       throw new DuplicateResourceException("Email déjà utilisé : " + email);
     }
 
@@ -133,7 +133,7 @@ public class UserServiceImpl implements UserService {
   }
 
   private User findUserByEmail(String email) {
-    return userRepository.findByEmail(email)
+    return userRepository.findByEmailIgnoreCase(email)
         .orElseThrow(() -> new ResourceNotFoundException("Utilisateur non trouvé : " + email));
   }
 

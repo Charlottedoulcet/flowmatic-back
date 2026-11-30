@@ -40,7 +40,7 @@ public class AuthServiceImpl implements AuthService {
   @Transactional
   public AuthResponse register(RegisterRequest request) {
     String email = Emails.normalize(request.getEmail());
-    if (userRepository.existsByEmail(email)) {
+    if (userRepository.existsByEmailIgnoreCase(email)) {
       throw new DuplicateResourceException("Impossible de créer ce compte");
     }
 
@@ -58,7 +58,7 @@ public class AuthServiceImpl implements AuthService {
     try {
       user = userRepository.save(user);
     } catch (DataIntegrityViolationException e) {
-      // concurrent registration with the same email slipped past existsByEmail
+      // concurrent registration with the same email slipped past existsByEmailIgnoreCase
       throw new DuplicateResourceException("Impossible de créer ce compte");
     }
 

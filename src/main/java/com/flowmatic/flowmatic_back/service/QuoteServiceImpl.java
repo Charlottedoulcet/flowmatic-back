@@ -202,7 +202,7 @@ public class QuoteServiceImpl implements QuoteService {
   }
 
   private User findUserByEmail(String email) {
-    return userRepository.findByEmail(email)
+    return userRepository.findByEmailIgnoreCase(email)
         .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable: " + email));
   }
 
