@@ -35,4 +35,25 @@ class ImageSearchServiceTest {
     assertFalse(ex.getMessage().contains("secret"));
     assertEquals(ImageSearchService.toException(http(500)).getMessage(), ex.getMessage());
   }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(ints = { 401, 403 })
+  void authFailuresLogAtErrorLevel(int status) {
+    try (var logs = new com.flowmatic.flowmatic_back.LogCapture(ImageSearchService.class)) {
+      ImageSearchService.toException(http(status));
+      assertEquals(1, logs.at(ch.qos.logback.classic.Level.ERROR).size());
+      assertEquals(0, logs.at(ch.qos.logback.classic.Level.WARN).size());
+      assertFalse(logs.allText().contains("secret"));
+    }
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(ints = { 429, 500 })
+  void otherFailuresLogAtWarnLevel(int status) {
+    try (var logs = new com.flowmatic.flowmatic_back.LogCapture(ImageSearchService.class)) {
+      ImageSearchService.toException(http(status));
+      assertEquals(1, logs.at(ch.qos.logback.classic.Level.WARN).size());
+      assertEquals(0, logs.at(ch.qos.logback.classic.Level.ERROR).size());
+    }
+  }
 }

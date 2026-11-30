@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowmatic.flowmatic_back.dto.response.image.ImageResultResponse;
 import com.flowmatic.flowmatic_back.exception.ImageSearchException;
+import com.flowmatic.flowmatic_back.exception.LogSafe;
 
 @Service
 public class ImageSearchService {
@@ -60,7 +61,7 @@ public class ImageSearchService {
     } catch (RestClientResponseException e) {
       throw toException(e);
     } catch (Exception e) {
-      log.warn("Image search failed: {}", e.getMessage());
+      log.warn("Image search failed: {}", LogSafe.describe(e));
       throw new ImageSearchException("La recherche d'images a échoué. Veuillez réessayer.", e);
     }
   }
@@ -71,8 +72,12 @@ public class ImageSearchService {
       log.warn("Unsplash rate limit reached (429)");
       return new ImageSearchException("Trop de recherches d'images. Réessayez dans quelques minutes.", e);
     }
-    // 401 means a bad or missing access key: a server-side config problem, not the user's
-    log.warn("Unsplash returned status {}", status);
+    if (status == 401 || status == 403) {
+      // bad or missing access key: a server-side config problem, not the user's
+      log.error("Unsplash rejected our credentials (status {}): check unsplash.access-key", status);
+    } else {
+      log.warn("Unsplash returned status {}", status);
+    }
     return new ImageSearchException("La recherche d'images a échoué. Veuillez réessayer.", e);
   }
 }
