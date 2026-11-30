@@ -1,7 +1,7 @@
 package com.flowmatic.flowmatic_back.repository;
 
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.util.List;
 
@@ -33,16 +33,16 @@ public class SpecProbe {
   public SpecProbe(Specification<Quote> spec) {
     Path agency = mock(Path.class);
     Path createdBy = mock(Path.class);
-    when(root.get("agency")).thenReturn(agency);
-    when(agency.get("id")).thenReturn(agencyId);
-    when(root.get("createdBy")).thenReturn(createdBy);
-    when(createdBy.get("id")).thenReturn(createdById);
-    when(root.get("status")).thenReturn(status);
+    lenient().when(root.get("agency")).thenReturn(agency);
+    lenient().when(agency.get("id")).thenReturn(agencyId);
+    lenient().when(root.get("createdBy")).thenReturn(createdBy);
+    lenient().when(createdBy.get("id")).thenReturn(createdById);
+    lenient().when(root.get("status")).thenReturn(status);
     for (String field : List.of("clientName", "clientEmail", "destination", "referenceNumber")) {
       Path p = mock(Path.class);
       Expression<String> lower = mock(Expression.class);
-      when(root.get(field)).thenReturn(p);
-      when(cb.lower(p)).thenReturn(lower);
+      lenient().when(root.get(field)).thenReturn(p);
+      lenient().when(cb.lower(p)).thenReturn(lower);
       lowered.put(field, lower);
     }
     spec.toPredicate(root, mock(CriteriaQuery.class), cb);
