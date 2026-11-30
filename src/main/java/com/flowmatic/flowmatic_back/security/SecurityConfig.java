@@ -55,7 +55,9 @@ public class SecurityConfig {
             new RateLimiter(10, MINUTE, System::currentTimeMillis),
             new RateLimiter(30, MINUTE, System::currentTimeMillis)), JWTAuthenticationFilter.class)
         .addFilterBefore(RateLimitFilter.forPublicQuote(
-            new RateLimiter(60, MINUTE, System::currentTimeMillis), MINUTE / 1000), JWTAuthenticationFilter.class)
+            // fail closed: 100k live IPs in one minute is an attack, and this endpoint is token-guessable.
+            // ponytail: per-instance counters (limit x N instances); a botnet of 100k IPs can make newcomers wait one window.
+            new RateLimiter(60, MINUTE, System::currentTimeMillis, 100_000, true), MINUTE / 1000), JWTAuthenticationFilter.class)
         .addFilterAfter(RateLimitFilter.forExtraction(
             new RateLimiter(10, 60 * MINUTE, System::currentTimeMillis)), AuthorizationFilter.class)
         .authorizeHttpRequests(auth -> auth

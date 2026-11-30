@@ -63,4 +63,27 @@ class RateLimiterTest {
     assertThat(capped.tryAcquire("c")).isFalse(); // tracked again
     assertThat(capped.size()).isEqualTo(1);
   }
+
+  @Test
+  void failClosed_atCapacity_rejectsNewKeys_butKnownKeysAndLaterWindowsWork() {
+    RateLimiter capped = new RateLimiter(2, 60_000, now::get, 2, true);
+    assertThat(capped.tryAcquire("a")).isTrue();
+    assertThat(capped.tryAcquire("b")).isTrue();
+
+    assertThat(capped.tryAcquire("c")).isFalse(); // full of live keys: new key refused, not tracked
+    assertThat(capped.size()).isEqualTo(2);
+    assertThat(capped.tryAcquire("a")).isTrue(); // tracked keys keep their normal quota
+    assertThat(capped.tryAcquire("a")).isFalse();
+
+    now.addAndGet(60_001); // expired buckets are evicted first, so real clients are served again
+    assertThat(capped.tryAcquire("c")).isTrue();
+  }
+
+  @Test
+  void failClosed_belowCapacity_behavesLikeTheDefault() {
+    RateLimiter capped = new RateLimiter(1, 60_000, now::get, 5, true);
+    assertThat(capped.tryAcquire("a")).isTrue();
+    assertThat(capped.tryAcquire("a")).isFalse();
+    assertThat(capped.tryAcquire("b")).isTrue();
+  }
 }

@@ -244,4 +244,16 @@ class RateLimitFilterTest {
     run(f, post("/api/auth/register", null, "1.1.1.1"));
     assertThat(run(f, post("/api/auth/register", null, "1.1.1.1")).getHeader("Retry-After")).isNull();
   }
+
+  @Test
+  void publicQuote_withAFailClosedLimiter_answers429ForNewIpsWhenTheTableIsFull() throws Exception {
+    RateLimitFilter f = RateLimitFilter.forPublicQuote(
+        new RateLimiter(5, 60_000, System::currentTimeMillis, 1, true), 60);
+    assertThat(run(f, get("/api/public/quotes/x", "1.1.1.1")).getStatus()).isEqualTo(200);
+
+    MockHttpServletResponse res = run(f, get("/api/public/quotes/x", "2.2.2.2"));
+
+    assertThat(res.getStatus()).isEqualTo(429);
+    assertThat(res.getHeader("Retry-After")).isEqualTo("60");
+  }
 }
