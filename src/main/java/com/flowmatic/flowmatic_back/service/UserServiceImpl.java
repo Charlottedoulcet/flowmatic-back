@@ -115,6 +115,7 @@ public class UserServiceImpl implements UserService {
 
     if (request.getPassword() != null && !request.getPassword().isBlank()) {
       user.setPassword(passwordEncoder.encode(request.getPassword()));
+      user.setTokenVersion(user.getTokenVersion() + 1); // revokes the tokens issued with the old password
     }
 
     user.getRoles().clear();

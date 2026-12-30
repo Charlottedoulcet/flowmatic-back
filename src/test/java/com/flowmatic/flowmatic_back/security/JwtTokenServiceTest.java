@@ -23,7 +23,7 @@ class JwtTokenServiceTest {
   void token_subjectIsUserIdAndClaimsRoundTrip() {
     JwtTokenService service = new JwtTokenService(SECRET, 60_000);
 
-    DecodedJWT jwt = service.verify(service.createToken(42L, 7L, Set.of("ROLE_ADMIN")));
+    DecodedJWT jwt = service.verify(service.createToken(42L, 7L, Set.of("ROLE_ADMIN"), 0));
 
     assertThat(jwt.getSubject()).isEqualTo("42");
     assertThat(jwt.getClaim("agencyId").asLong()).isEqualTo(7L);

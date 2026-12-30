@@ -30,11 +30,12 @@ public class JwtTokenService {
   }
 
   /** The subject is the user id (stable), not the email (mutable, personal data). */
-  public String createToken(Long userId, Long agencyId, Set<String> roles) {
+  public String createToken(Long userId, Long agencyId, Set<String> roles, int tokenVersion) {
     return JWT.create()
         .withSubject(String.valueOf(userId))
         .withClaim("agencyId", agencyId)
         .withClaim("roles", String.join(",", roles))
+        .withClaim("tokenVersion", tokenVersion)
         .withExpiresAt(new Date(System.currentTimeMillis() + jwtExpiration))
         .sign(algorithm);
   }

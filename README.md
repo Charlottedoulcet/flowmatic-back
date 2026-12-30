@@ -247,9 +247,10 @@ API available at `http://localhost:8080`.
 
 - `POST /api/auth/login` returns the **raw** JWT in `token` (no `Bearer ` prefix). Clients send `Authorization: Bearer <token>`.
 - The JWT subject is the **user id**; roles are reloaded from the database on every request.
+- Changing a password revokes that user's existing tokens (`tokenVersion` claim, checked on every request).
 - Emails are trimmed and lowercased on write; lookups are case-insensitive.
 - Passwords: 8 to 72 characters.
-- In-memory rate limits (per instance): register 5/min/IP, login 10/min per IP+email and 30/min per IP, PDF extraction 10/h per user. Responses are 429 with `Retry-After`.
+- In-memory rate limits (per instance): register 5/min/IP, login 10/min per IP+email and 30/min per IP, PDF extraction, image search and image upload 10/h, 30/h and 30/h per user, public share links 60/min per IP. Responses are 429 (`Retry-After` on share links only).
 - Validation errors are `{status, error, message, timestamp}` with French messages.
 
 ---
