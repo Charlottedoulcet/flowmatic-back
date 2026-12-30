@@ -96,10 +96,21 @@ class QuoteUpdateConcurrencyTest {
     Future<?> firstCall = pool.submit(first);
     assertThat(firstHasRead.await(10, TimeUnit.SECONDS)).isTrue();
     Future<?> secondCall = pool.submit(second);
-    Thread.sleep(1_000); // time for the second call to commit, or to block on the row lock
+    awaitDoneOrBlocked(secondCall);
     letFirstCommit.countDown();
     firstCall.get(10, TimeUnit.SECONDS);
     return secondCall;
+  }
+
+  /** Returns once the second call has committed (no lock) or PostgreSQL reports it waiting on a lock. */
+  private void awaitDoneOrBlocked(Future<?> call) throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    while (!call.isDone() && jdbc.queryForObject(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        Integer.class) == 0) {
+      assertThat(System.nanoTime()).as("second call neither finished nor blocked").isLessThan(deadline);
+      Thread.sleep(20);
+    }
   }
 
   @Test
