@@ -98,7 +98,7 @@ class AuthenticatedEndpointsTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].fromStatus").doesNotExist())
         .andExpect(jsonPath("$[0].toStatus").value("PENDING"))
-        .andExpect(jsonPath("$[0].changedAt").value("2026-01-01T09:00:00"))
+        .andExpect(jsonPath("$[0].changedAt").value("2026-01-01T09:00:00Z"))
         .andExpect(jsonPath("$[0].changedBy.id").value(5))
         .andExpect(jsonPath("$[0].changedBy.firstName").value("Alice"))
         .andExpect(jsonPath("$[0].changedBy.email").doesNotExist())

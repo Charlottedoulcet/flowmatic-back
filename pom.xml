@@ -110,6 +110,14 @@
 
 		<build>
 			<plugins>
+				<!-- Run the tests on a non-UTC host, so that code depending on the host zone fails (CI runners are UTC). -->
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-surefire-plugin</artifactId>
+					<configuration>
+						<argLine>-Duser.timezone=Pacific/Auckland</argLine>
+					</configuration>
+				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-compiler-plugin</artifactId>

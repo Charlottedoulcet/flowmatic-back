@@ -1,5 +1,7 @@
 package com.flowmatic.flowmatic_back.repository;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -42,7 +44,9 @@ public class SpecProbe {
       Path p = mock(Path.class);
       Expression<String> lower = mock(Expression.class);
       lenient().when(root.get(field)).thenReturn(p);
-      lenient().when(cb.lower(p)).thenReturn(lower);
+      Expression<String> folded = mock(Expression.class);
+      lenient().when(cb.function(eq("translate"), eq(String.class), eq(p), any(), any())).thenReturn((Expression) folded);
+      lenient().when(cb.lower(folded)).thenReturn(lower);
       lowered.put(field, lower);
     }
     spec.toPredicate(root, mock(CriteriaQuery.class), cb);
