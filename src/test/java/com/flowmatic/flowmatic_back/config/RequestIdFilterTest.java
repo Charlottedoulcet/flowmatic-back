@@ -143,4 +143,17 @@ class RequestIdFilterTest {
       }
     }
   }
+
+  @Test
+  void publicShareToken_isRedacted_underAServletContextPath() throws Exception {
+    String token = "SECRETtoken" + "x".repeat(32);
+    MockHttpServletRequest req = new MockHttpServletRequest("GET", "/flow/api/public/quotes/" + token);
+    req.setContextPath("/flow");
+    try (LogCapture logs = new LogCapture(RequestIdFilter.class)) {
+      run(req, new MockHttpServletResponse());
+
+      assertThat(LogCapture.text(logs.at(Level.INFO).get(0)))
+          .contains("GET /flow/api/public/quotes/{redacted} -> 201").doesNotContain("SECRET");
+    }
+  }
 }

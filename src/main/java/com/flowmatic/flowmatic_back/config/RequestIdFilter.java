@@ -46,12 +46,13 @@ public class RequestIdFilter extends OncePerRequestFilter {
     try {
       chain.doFilter(request, response);
     } finally {
-      String path = request.getRequestURI();
-      // The share token is a bearer secret: it must never reach the logs.
-      path = redact(path);
+      // Routes are relative to the servlet context path (server.servlet.context-path), so match without it.
+      String context = request.getContextPath();
+      String route = request.getRequestURI().substring(context.length());
       // ponytail: probes hit every few seconds, skipped to keep logs readable; remove the check to log them
-      if (!path.startsWith("/actuator/health")) {
-        log.info("{} {} -> {} in {} ms", request.getMethod(), path, response.getStatus(),
+      if (!route.startsWith("/actuator/health")) {
+        // The share token is a bearer secret: it must never reach the logs.
+        log.info("{} {} -> {} in {} ms", request.getMethod(), context + redact(route), response.getStatus(),
             (System.nanoTime() - start) / 1_000_000);
       }
       MDC.remove(MDC_KEY);
