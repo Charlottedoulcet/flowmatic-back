@@ -49,8 +49,7 @@ final class DemoQuotes {
 
   private static Demo quote1() {
     QuoteCreateRequest r = base("Japon entre temples et néons", "Famille Martin", "martin.famille@example.com", 4,
-        "Japon", LocalDate.of(2027, 4, 3), "3890", "EUR",
-        "Premier voyage au Japon avec deux adolescents : culture, mangas et une nuit en ryokan.");
+        "Japon", LocalDate.of(2027, 4, 3), "3890", "EUR");
     details(r, "Atelier de cuisine japonaise", "85",
         new Day("Arrivée à Tokyo", "Tokyo", "Hôtel Sakura Shinjuku"),
         new Day("Tokyo, tradition et modernité", "Tokyo", "Hôtel Sakura Shinjuku"),
@@ -64,8 +63,7 @@ final class DemoQuotes {
 
   private static Demo quote2() {
     QuoteCreateRequest r = base("Safari et plages de Zanzibar", "Sophie et Julien Bernard", "bernard.duo@example.com", 2,
-        "Tanzanie", LocalDate.of(2027, 7, 10), "4650", "EUR",
-        "Voyage de noces : animaux, puis quelques jours au calme au bord de la mer.");
+        "Tanzanie", LocalDate.of(2027, 7, 10), "4650", "EUR");
     details(r, "Survol du Serengeti en montgolfière", "540",
         new Day("Arrivée à Arusha", "Arusha", "Arusha Coffee Lodge"),
         new Day("Parc du Tarangire", "Tarangire", "Tarangire Tented Camp"),
@@ -79,8 +77,7 @@ final class DemoQuotes {
 
   private static Demo quote3() {
     QuoteCreateRequest r = base("Islande, terre de glace et de feu", "Marc Dubois", "marc.dubois@example.com", 2,
-        "Islande", LocalDate.of(2027, 6, 15), "2980", "EUR",
-        "Autotour sur la route circulaire, randonnées faciles et sources chaudes.");
+        "Islande", LocalDate.of(2027, 6, 15), "2980", "EUR");
     details(r, "Randonnée sur glacier avec guide", "120",
         new Day("Reykjavik", "Reykjavik", "Hôtel Laugavegur"),
         new Day("Cercle d'or", "Selfoss", "Guesthouse Hvita"),
@@ -93,8 +90,7 @@ final class DemoQuotes {
 
   private static Demo quote4() {
     QuoteCreateRequest r = base("Pérou, sur les traces des Incas", "Association Les Randonneurs du Lac", "bureau.randonneurs@example.com", 10,
-        "Pérou", LocalDate.of(2027, 5, 8), "3420", "EUR",
-        "Groupe de marcheurs, acclimatation progressive et hébergements confortables.");
+        "Pérou", LocalDate.of(2027, 5, 8), "3420", "EUR");
     details(r, "Ascension du Huayna Picchu", "65",
         new Day("Arrivée à Lima", "Lima", "Casa Miraflores"),
         new Day("Arequipa", "Arequipa", "Hôtel La Merced"),
@@ -109,8 +105,7 @@ final class DemoQuotes {
 
   private static Demo quote5() {
     QuoteCreateRequest r = base("Les couleurs du Rajasthan", "Isabelle Moreau", "isabelle.moreau@example.com", 2,
-        "Inde", LocalDate.of(2027, 11, 2), "2450", "EUR",
-        "Palais, marchés et hôtels de charme, avec un chauffeur francophone si possible.");
+        "Inde", LocalDate.of(2027, 11, 2), "2450", "EUR");
     details(r, "Cours de cuisine chez l'habitant", "40",
         new Day("Arrivée à Delhi", "Delhi", "Haveli Old Delhi"),
         new Day("Mandawa", "Mandawa", "Mandawa Haveli"),
@@ -124,8 +119,7 @@ final class DemoQuotes {
 
   private static Demo quote6() {
     QuoteCreateRequest r = base("Road trip dans l'Ouest américain", "Famille Leroy", "leroy.family@example.com", 5,
-        "États-Unis", LocalDate.of(2027, 8, 1), "3750", "USD",
-        "Grands parcs nationaux en minivan, motels avec piscine pour les enfants.");
+        "États-Unis", LocalDate.of(2027, 8, 1), "3750", "USD");
     details(r, "Survol du Grand Canyon en hélicoptère", "310",
         new Day("Los Angeles", "Los Angeles", "Santa Monica Inn"),
         new Day("Las Vegas", "Las Vegas", "Desert Palms Resort"),
@@ -138,8 +132,7 @@ final class DemoQuotes {
 
   private static Demo quote7() {
     QuoteCreateRequest r = base("Vietnam du Nord au Sud", "Claire Fontaine", "claire.fontaine@example.com", 3,
-        "Vietnam", LocalDate.of(2027, 2, 20), "2190", "EUR",
-        "Rythme tranquille, cuisine locale et une nuit sur la baie.");
+        "Vietnam", LocalDate.of(2027, 2, 20), "2190", "EUR");
     details(r, "Massage et spa à Hoi An", "35",
         new Day("Hanoï", "Hanoï", "Hôtel du Vieux Quartier"),
         new Day("Baie d'Halong", "Halong", "Jonque L'Émeraude"),
@@ -152,8 +145,7 @@ final class DemoQuotes {
 
   private static Demo quote8() {
     QuoteCreateRequest r = base("Escapade à Lisbonne", "Thomas Petit", "thomas.petit@example.com", 2,
-        "Portugal", LocalDate.of(2027, 3, 12), "690", "EUR",
-        "Long week-end : azulejos, fado et pastéis de nata.");
+        "Portugal", LocalDate.of(2027, 3, 12), "690", "EUR");
     details(r, "Dégustation de vins à Setúbal", "70",
         new Day("Alfama", "Lisbonne", "Palácio Alfama"),
         new Day("Belém", "Lisbonne", "Palácio Alfama"),
@@ -164,8 +156,7 @@ final class DemoQuotes {
 
   private static Demo quote9() {
     QuoteCreateRequest r = base("Canada, l'été indien", "Nathalie et Paul Girard", "girard.voyage@example.com", 2,
-        "Canada", LocalDate.of(2027, 9, 28), "3150", "CAD",
-        "Couleurs d'automne, observation des baleines et auberges en bois.");
+        "Canada", LocalDate.of(2027, 9, 28), "3150", "CAD");
     details(r, "Survol en hydravion", "160",
         new Day("Montréal", "Montréal", "Auberge du Plateau"),
         new Day("Mauricie", "Saint-Alexis", "Pourvoirie du Lac Blanc"),
@@ -178,8 +169,7 @@ final class DemoQuotes {
 
   private static Demo quote10() {
     QuoteCreateRequest r = base("Maroc, des médinas au désert", "Lycée Victor-Hugo (classe de terminale)", "voyages.lycee@example.com", 24,
-        "Maroc", LocalDate.of(2027, 4, 18), "780", "EUR",
-        "Voyage scolaire : histoire, géographie et une nuit sous les étoiles.");
+        "Maroc", LocalDate.of(2027, 4, 18), "780", "EUR");
     details(r, "Atelier de poterie", "18",
         new Day("Marrakech", "Marrakech", "Riad Al Nakhil"),
         new Day("Aït-ben-Haddou", "Ouarzazate", "Kasbah Tifoultoute"),
@@ -191,8 +181,7 @@ final class DemoQuotes {
 
   private static Demo quote11() {
     QuoteCreateRequest r = base("Norvège, fjords et aurores", "Hélène Rousseau", "helene.rousseau@example.com", 1,
-        "Norvège", LocalDate.of(2027, 1, 23), "2640", "CHF",
-        "Voyage en solo, photographie d'aurores boréales.");
+        "Norvège", LocalDate.of(2027, 1, 23), "2640", "CHF");
     details(r, "Sortie en traîneau à chiens", "190",
         new Day("Bergen", "Bergen", "Bryggen Hotel"),
         new Day("Nærøyfjord", "Flam", "Fretheim Lodge"),
@@ -204,8 +193,7 @@ final class DemoQuotes {
 
   private static Demo quote12() {
     QuoteCreateRequest r = base("Croatie, îles de l'Adriatique", "Antoine et Léa Mercier", "mercier.al@example.com", 2,
-        "Croatie", LocalDate.of(2027, 6, 5), "1580", "EUR",
-        "Ferries entre les îles, criques tranquilles et vieilles pierres.");
+        "Croatie", LocalDate.of(2027, 6, 5), "1580", "EUR");
     details(r, "Kayak autour des remparts", "55",
         new Day("Split", "Split", "Villa Diocletian"),
         new Day("Hvar", "Hvar", "Hôtel Lavanda"),
@@ -216,7 +204,7 @@ final class DemoQuotes {
 
 
   private static QuoteCreateRequest base(String title, String client, String email, int participants,
-      String destination, LocalDate start, String price, String currency, String wishes) {
+      String destination, LocalDate start, String price, String currency) {
     QuoteCreateRequest r = new QuoteCreateRequest();
     r.setTitle(title);
     r.setClientName(client);
@@ -226,7 +214,7 @@ final class DemoQuotes {
     r.setStartDate(start);
     r.setPricePerPerson(new BigDecimal(price));
     r.setCurrency(currency);
-    r.setTravelWishes(wishes);
+    r.setTravelWishes(DemoProgram.wishes(r.getTitle()));
     return r;
   }
 

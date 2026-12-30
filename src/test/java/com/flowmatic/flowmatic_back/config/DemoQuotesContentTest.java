@@ -15,10 +15,11 @@ class DemoQuotesContentTest {
   void everyDayAndHotelIsDescribed() {
     DemoQuotes.all().forEach(demo -> {
       var quote = demo.request();
+      assertTrue(quote.getTravelWishes().length() >= 250, quote.getTitle() + " wishes");
       quote.getDays().forEach(day -> {
         String where = quote.getTitle() + " J" + day.getDayNumber();
-        assertTrue(filled(day.getSummary()), where + " summary");
-        assertTrue(filled(day.getDescription()) && day.getDescription().length() >= 120, where + " description");
+        assertTrue(filled(day.getSummary()) && day.getSummary().length() >= 45, where + " summary");
+        assertTrue(filled(day.getDescription()) && day.getDescription().length() >= 300, where + " description");
         assertTrue(filled(day.getTransportDuration()), where + " transport");
         assertTrue(filled(day.getMeals()), where + " meals");
         assertTrue(filled(day.getIncludedInDay()), where + " included");
