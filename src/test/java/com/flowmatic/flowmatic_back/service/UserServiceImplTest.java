@@ -52,6 +52,9 @@ class UserServiceImplTest {
     @Mock
     private com.flowmatic.flowmatic_back.repository.QuoteStatusHistoryRepository historyRepository;
 
+    @Mock
+    private com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository shareLinkRepository;
+
     @InjectMocks
     private UserServiceImpl userService;
 
@@ -125,6 +128,7 @@ class UserServiceImplTest {
 
         verify(quoteRepository).nullifyCreatedBy(99L);
         verify(historyRepository).nullifyChangedBy(99L);
+        verify(shareLinkRepository).nullifyCreatedBy(99L);
         verify(userRepository).delete(employe);
     }
 

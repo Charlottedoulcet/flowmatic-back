@@ -26,7 +26,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** Answers 429 when a POST to one given path exceeds its {@link RateLimiter}. */
+/** Answers 429 when a request to one given endpoint (POST on a path, or GET under a prefix) exceeds its {@link RateLimiter}. */
 public class RateLimitFilter extends OncePerRequestFilter {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -35,13 +35,24 @@ public class RateLimitFilter extends OncePerRequestFilter {
   /** One limiter plus how to derive its key from a request. */
   private record Rule(RateLimiter limiter, Function<HttpServletRequest, String> keyFn) { }
 
+  private final String method;
   private final String path;
+  private final boolean pathIsPrefix;
+  private final Long retryAfterSeconds; // null: no Retry-After header
   private final boolean keyNeedsBody;
   private final List<Rule> rules;
   private final String alreadyFiltered = RateLimitFilter.class.getName() + "." + INSTANCES.incrementAndGet();
 
   private RateLimitFilter(String path, boolean keyNeedsBody, Rule... rules) {
+    this("POST", path, false, null, keyNeedsBody, rules);
+  }
+
+  private RateLimitFilter(String method, String path, boolean pathIsPrefix, Long retryAfterSeconds,
+      boolean keyNeedsBody, Rule... rules) {
+    this.method = method;
     this.path = path;
+    this.pathIsPrefix = pathIsPrefix;
+    this.retryAfterSeconds = retryAfterSeconds;
     this.keyNeedsBody = keyNeedsBody;
     this.rules = List.of(rules);
   }
@@ -82,6 +93,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }));
   }
 
+  /** Public share links, per IP: slows down token guessing. Window length is advertised in Retry-After. */
+  public static RateLimitFilter forPublicQuote(RateLimiter limiter, long retryAfterSeconds) {
+    return new RateLimitFilter("GET", "/api/public/quotes/", true, retryAfterSeconds, false,
+        new Rule(limiter, RateLimitFilter::clientIp));
+  }
+
   // Raw socket address. Behind a reverse proxy set server.forward-headers-strategy=native (or framework):
   // the container then rewrites getRemoteAddr() from X-Forwarded-For, so this key follows that setting.
   private static String clientIp(HttpServletRequest request) {
@@ -109,7 +126,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
   @Override
   protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    if (!"POST".equals(request.getMethod()) || !path.equals(request.getRequestURI())) {
+    String uri = request.getRequestURI();
+    if (!method.equals(request.getMethod()) || !(pathIsPrefix ? uri.startsWith(path) : path.equals(uri))) {
       chain.doFilter(request, response);
       return;
     }
@@ -119,6 +137,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
       allowed &= rule.limiter().tryAcquire(rule.keyFn().apply(effective));
     }
     if (!allowed) {
+      if (retryAfterSeconds != null) {
+        response.setHeader("Retry-After", retryAfterSeconds.toString());
+      }
       ErrorJson.write(response, 429, "Too Many Requests", "Trop de tentatives. Réessayez plus tard.");
       return;
     }

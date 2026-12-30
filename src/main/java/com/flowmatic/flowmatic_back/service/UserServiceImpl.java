@@ -32,12 +32,15 @@ public class UserServiceImpl implements UserService {
   private final UserMapper userMapper;
   private final QuoteRepository quoteRepository;
   private final com.flowmatic.flowmatic_back.repository.QuoteStatusHistoryRepository historyRepository;
+  private final com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository shareLinkRepository;
 
   public UserServiceImpl(UserRepository userRepository,
       PasswordEncoder passwordEncoder,
       UserMapper userMapper,
       QuoteRepository quoteRepository,
-      com.flowmatic.flowmatic_back.repository.QuoteStatusHistoryRepository historyRepository) {
+      com.flowmatic.flowmatic_back.repository.QuoteStatusHistoryRepository historyRepository,
+      com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository shareLinkRepository) {
+    this.shareLinkRepository = shareLinkRepository;
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
     this.userMapper = userMapper;
@@ -133,6 +136,7 @@ public class UserServiceImpl implements UserService {
 
     quoteRepository.nullifyCreatedBy(id);
     historyRepository.nullifyChangedBy(id);
+    shareLinkRepository.nullifyCreatedBy(id);
     userRepository.delete(user);
   }
 

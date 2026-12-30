@@ -43,6 +43,7 @@ class ActuatorHealthTest {
   @MockitoBean com.flowmatic.flowmatic_back.repository.QuoteRepository quoteRepository;
   @MockitoBean CustomAuthenticationManager customAuthenticationManager;
   @MockitoBean QuoteService quoteService;
+  @MockitoBean com.flowmatic.flowmatic_back.service.QuoteShareService quoteShareService;
   @MockitoBean AgencyService agencyService;
   @MockitoBean PdfExtractionService pdfExtractionService;
   @MockitoBean AuthService authService;
