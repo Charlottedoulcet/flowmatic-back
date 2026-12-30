@@ -195,6 +195,13 @@ class PdfExtractionServiceTest {
   }
 
   @Test
+  void unicodeLineSeparatorStaysInsideTheText() {
+    var svc = serviceStreaming(textDelta("{\"title\":\"A" + (char) 0x2028 + "B\"}") + stop("end_turn"));
+
+    assertEquals("A" + (char) 0x2028 + "B", svc.extractFromPdf(validPdf()).getTitle());
+  }
+
+  @Test
   void promptAsksForIsoTripDates() throws IOException {
     String prompt = new ClassPathResource("prompts/extraction-prompt.txt").getContentAsString(StandardCharsets.UTF_8);
     assertTrue(prompt.contains("\"startDate\": string (yyyy-MM-dd format)"));

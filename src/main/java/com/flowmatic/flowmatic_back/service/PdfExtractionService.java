@@ -116,7 +116,7 @@ public class PdfExtractionService {
     }
     StringBuilder text = new StringBuilder();
     String stopReason = null;
-    for (String line : new String(events, StandardCharsets.UTF_8).split("\\R")) {
+    for (String line : new String(events, StandardCharsets.UTF_8).split("\r\n|\r|\n")) {
       if (!line.startsWith("data:")) {
         continue;
       }
