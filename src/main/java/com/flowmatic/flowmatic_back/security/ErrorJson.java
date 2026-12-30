@@ -1,7 +1,7 @@
 package com.flowmatic.flowmatic_back.security;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -15,6 +15,6 @@ public final class ErrorJson {
     response.setStatus(status);
     response.setContentType("application/json;charset=UTF-8");
     response.getWriter().write("{\"status\":" + status + ",\"error\":\"" + error + "\",\"message\":\""
-        + message + "\",\"timestamp\":\"" + LocalDateTime.now() + "\"}");
+        + message + "\",\"timestamp\":\"" + Instant.now() + "\"}");
   }
 }

@@ -36,6 +36,15 @@ class QuoteSearchAccentTest {
     quote = quotes.save(quote);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = { "Český", "český", "cesky", "Łódź", "lodz" })
+  void search_ignoresAccentsBeyondFrenchAndSpanish(String text) {
+    quote.setReferenceNumber("Český Krumlov - Łódź");
+    quotes.save(quote);
+
+    assertThat(quotes.findAll(QuoteSpecifications.search(agency.getId(), null, null, text))).hasSize(1);
+  }
+
   @AfterEach
   void cleanUp() {
     quotes.deleteById(quote.getId());
