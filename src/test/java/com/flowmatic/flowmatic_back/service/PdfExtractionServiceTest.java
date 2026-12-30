@@ -213,5 +213,7 @@ class PdfExtractionServiceTest {
   void promptKeepsCancellationOutOfPaymentConditions() throws IOException {
     String prompt = new ClassPathResource("prompts/extraction-prompt.txt").getContentAsString(StandardCharsets.UTF_8);
     assertTrue(prompt.contains("Cancellation terms are NOT a payment condition"));
+    assertTrue(prompt.contains("only if every other payment has a percentage"));
+    assertTrue(prompt.contains("If there is no payment at all"));
   }
 }
