@@ -210,6 +210,13 @@ class PdfExtractionServiceTest {
   }
 
   @Test
+  void promptPicksTheSmallestGroupPriceAndKeepsTheSingleSupplement() throws IOException {
+    String prompt = new ClassPathResource("prompts/extraction-prompt.txt").getContentAsString(StandardCharsets.UTF_8);
+    assertTrue(prompt.contains("use the price of the smallest group"));
+    assertTrue(prompt.contains("single room supplement"));
+  }
+
+  @Test
   void promptKeepsCancellationOutOfPaymentConditions() throws IOException {
     String prompt = new ClassPathResource("prompts/extraction-prompt.txt").getContentAsString(StandardCharsets.UTF_8);
     assertTrue(prompt.contains("Cancellation terms are NOT a payment condition"));
