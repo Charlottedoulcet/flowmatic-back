@@ -1,5 +1,6 @@
 package com.flowmatic.flowmatic_back.service;
 
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -63,16 +64,16 @@ class AuthServiceImplTest {
         savedUser.setAgency(savedAgency);
         savedUser.setRoles(Set.of(Role.ADMIN, Role.EMPLOYEE));
 
-        when(userRepository.existsByEmail("alice@agence.com")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("alice@agence.com")).thenReturn(false);
         when(agencyRepository.save(any(Agency.class))).thenReturn(savedAgency);
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$hash");
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
-        when(jwtTokenService.createToken(anyString(), anyLong(), anyLong(), anySet()))
+        when(jwtTokenService.createToken(anyLong(), anyLong(), anySet(), anyInt()))
                 .thenReturn("jwt.token.here");
 
         AuthResponse response = authService.register(request);
 
-        assertThat(response.getToken()).isEqualTo("Bearer jwt.token.here");
+        assertThat(response.getToken()).isEqualTo("jwt.token.here");
         assertThat(response.getFirstName()).isEqualTo("Alice");
         assertThat(response.getLastName()).isEqualTo("Dupont");
         assertThat(response.getAgencyId()).isEqualTo(1L);
@@ -84,13 +85,25 @@ class AuthServiceImplTest {
 
     @Test
     void register_duplicateEmail_throws() {
-        when(userRepository.existsByEmail("existant@agence.com")).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase("existant@agence.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(buildRegisterRequest("existant@agence.com")))
                 .isInstanceOf(DuplicateResourceException.class);
 
         verify(agencyRepository, never()).save(any());
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void register_concurrentDuplicate_throwsDuplicateResource() {
+        when(userRepository.existsByEmailIgnoreCase("race@agence.com")).thenReturn(false);
+        when(agencyRepository.save(any(Agency.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(passwordEncoder.encode(anyString())).thenReturn("$2a$hash");
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_email"));
+
+        assertThatThrownBy(() -> authService.register(buildRegisterRequest("race@agence.com")))
+                .isInstanceOf(DuplicateResourceException.class);
     }
 
     @Test
@@ -108,11 +121,11 @@ class AuthServiceImplTest {
         savedUser.setAgency(savedAgency);
         savedUser.setRoles(Set.of(Role.ADMIN, Role.EMPLOYEE));
 
-        when(userRepository.existsByEmail("bob@agence.com")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("bob@agence.com")).thenReturn(false);
         when(agencyRepository.save(any(Agency.class))).thenReturn(savedAgency);
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$hashed");
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
-        when(jwtTokenService.createToken(anyString(), anyLong(), anyLong(), anySet())).thenReturn("token");
+        when(jwtTokenService.createToken(anyLong(), anyLong(), anySet(), anyInt())).thenReturn("token");
 
         authService.register(request);
 
@@ -129,5 +142,42 @@ class AuthServiceImplTest {
         request.setEmail(email);
         request.setPassword("secret123");
         return request;
+    }
+
+    @Test
+    void register_mixedCaseEmail_isTrimmedLowercasedForDuplicateCheckAndStorage() {
+        when(userRepository.existsByEmailIgnoreCase("bob@x.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(buildRegisterRequest("  Bob@X.com ")))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
+    void register_mixedCaseEmail_isStoredLowercase() {
+        when(userRepository.existsByEmailIgnoreCase("bob@x.com")).thenReturn(false);
+        when(agencyRepository.save(any(Agency.class))).thenAnswer(inv -> {
+            Agency a = inv.getArgument(0);
+            a.setId(1L);
+            return a;
+        });
+        when(passwordEncoder.encode(anyString())).thenReturn("$2a$hash");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        authService.register(buildRegisterRequest("Bob@X.com"));
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getEmail()).isEqualTo("bob@x.com");
+    }
+
+    @Test
+    void register_lowercaseTwinOfLegacyMixedCaseEmail_isRejected() {
+        // the DB row is "Alice@Example.com"; the case-insensitive existence check finds it
+        when(userRepository.existsByEmailIgnoreCase("alice@example.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(buildRegisterRequest("alice@example.com")))
+                .isInstanceOf(DuplicateResourceException.class);
+
+        verify(userRepository, never()).save(any());
     }
 }

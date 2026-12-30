@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class StatusUpdateRequest {
 
-  @NotNull(message = "Le statu est obligatoire")
+  @NotNull(message = "Le statut est obligatoire")
   private QuoteStatus status;
 
 }

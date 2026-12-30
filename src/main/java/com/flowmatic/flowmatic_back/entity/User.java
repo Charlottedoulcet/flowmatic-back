@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import com.flowmatic.flowmatic_back.entity.enums.Role;
 
 import jakarta.persistence.CollectionTable;
@@ -57,6 +59,11 @@ public class User {
   @Column(name = "role")
   @Enumerated(EnumType.STRING)
   private Set<Role> roles = new HashSet<>();
+
+  /** Copied into each JWT; bumped on password change so older tokens stop working. */
+  @ColumnDefault("0") // ddl-auto=update adds the column to a table that already has rows
+  @Column(nullable = false, name = "token_version")
+  private int tokenVersion;
 
   @Column(name = "created_at")
   private LocalDateTime createdAt;

@@ -2,6 +2,7 @@ package com.flowmatic.flowmatic_back.dto.response.quote;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
@@ -26,6 +27,7 @@ public class QuoteResponse {
   private String currency;
   private String coverImageUrl;
   private QuoteStatus status;
+  private LocalDateTime signedAt;
 
   private Long createdById;
   private String createdByName;

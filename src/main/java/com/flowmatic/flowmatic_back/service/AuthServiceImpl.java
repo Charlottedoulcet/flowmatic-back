@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import com.flowmatic.flowmatic_back.entity.enums.Role;
 import com.flowmatic.flowmatic_back.exception.DuplicateResourceException;
 import com.flowmatic.flowmatic_back.repository.AgencyRepository;
 import com.flowmatic.flowmatic_back.repository.UserRepository;
+import com.flowmatic.flowmatic_back.util.Emails;
 import com.flowmatic.flowmatic_back.security.JwtTokenService;
 
 @Service
@@ -37,8 +39,9 @@ public class AuthServiceImpl implements AuthService {
   @Override
   @Transactional
   public AuthResponse register(RegisterRequest request) {
-    if (userRepository.existsByEmail(request.getEmail())) {
-      throw new DuplicateResourceException("Un compte existe déjà avec cet email: " + request.getEmail());
+    String email = Emails.normalize(request.getEmail());
+    if (userRepository.existsByEmailIgnoreCase(email)) {
+      throw new DuplicateResourceException("Impossible de créer ce compte");
     }
 
     Agency agency = new Agency();
@@ -49,18 +52,23 @@ public class AuthServiceImpl implements AuthService {
     user.setAgency(agency);
     user.setFirstName(request.getFirstName());
     user.setLastName(request.getLastName());
-    user.setEmail(request.getEmail());
+    user.setEmail(email);
     user.setPassword(passwordEncoder.encode(request.getPassword()));
     user.setRoles(new HashSet<>(Set.of(Role.ADMIN, Role.EMPLOYEE)));
-    user = userRepository.save(user);
+    try {
+      user = userRepository.save(user);
+    } catch (DataIntegrityViolationException e) {
+      // concurrent registration with the same email slipped past existsByEmailIgnoreCase
+      throw new DuplicateResourceException("Impossible de créer ce compte");
+    }
 
     Set<String> roles = user.getRoles().stream()
         .map(role -> "ROLE_" + role.name())
         .collect(Collectors.toSet());
 
-    String token = jwtTokenService.createToken(user.getEmail(), user.getId(), agency.getId(), roles);
+    String token = jwtTokenService.createToken(user.getId(), agency.getId(), roles, user.getTokenVersion());
 
-    return new AuthResponse("Bearer " + token, user.getId(), agency.getId(),
+    return new AuthResponse(token, user.getId(), agency.getId(),
         user.getFirstName(), user.getLastName(), roles);
   }
 }

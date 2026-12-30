@@ -28,6 +28,7 @@ public interface QuoteMapper {
 
   @Mapping(target = "createdById", source = "createdBy.id")
   @Mapping(target = "createdBy", expression = "java(quote.getCreatedBy() != null ? quote.getCreatedBy().getFirstName() + \" \" + quote.getCreatedBy().getLastName() : null)")
+  @Mapping(target = "currency", expression = "java(quote.getCurrency() != null ? quote.getCurrency() : \"EUR\")")
   QuoteListResponse toListResponse(Quote quote);
 
   @Mapping(target = "createdById", source = "createdBy.id")
@@ -38,6 +39,7 @@ public interface QuoteMapper {
   @Mapping(source = "createdBy", target = "createdBy")
   @Mapping(target = "id", ignore = true)
   @Mapping(target = "status", ignore = true)
+  @Mapping(target = "signedAt", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
   Quote toEntity(QuoteCreateRequest request, Agency agency, User createdBy);
@@ -46,6 +48,7 @@ public interface QuoteMapper {
   @Mapping(target = "agency", ignore = true)
   @Mapping(target = "createdBy", ignore = true)
   @Mapping(target = "status", ignore = true)
+  @Mapping(target = "signedAt", ignore = true)
   @Mapping(target = "days", ignore = true)
   @Mapping(target = "inclusions", ignore = true)
   @Mapping(target = "paymentConditions", ignore = true)

@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowmatic.flowmatic_back.dto.request.auth.LoginRequest;
 import com.flowmatic.flowmatic_back.dto.response.auth.AuthResponse;
 import com.flowmatic.flowmatic_back.security.CustomAuthenticationManager;
+import com.flowmatic.flowmatic_back.security.ErrorJson;
 import com.flowmatic.flowmatic_back.security.JwtTokenService;
 import com.flowmatic.flowmatic_back.security.UserDetail;
 
@@ -54,7 +55,8 @@ public class JWTAuthenticationFilter extends UsernamePasswordAuthenticationFilte
   @Override
   protected void unsuccessfulAuthentication(HttpServletRequest request, HttpServletResponse response,
       AuthenticationException failed) throws IOException {
-    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, failed.getMessage());
+    // Fixed message: unreadable body, unknown email and wrong password must look identical.
+    ErrorJson.write(response, HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized", "Identifiants invalides");
   }
 
   @Override
@@ -68,13 +70,13 @@ public class JWTAuthenticationFilter extends UsernamePasswordAuthenticationFilte
         .collect(Collectors.toSet());
 
     String token = jwtTokenService.createToken(
-        userDetail.getUsername(),
         userDetail.getUser().getId(),
         userDetail.getUser().getAgency().getId(),
-        roles);
+        roles,
+        userDetail.getUser().getTokenVersion());
 
     AuthResponse authResponse = new AuthResponse(
-        "Bearer " + token,
+        token,
         userDetail.getUser().getId(),
         userDetail.getUser().getAgency().getId(),
         userDetail.getUser().getFirstName(),
