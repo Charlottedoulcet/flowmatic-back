@@ -86,4 +86,27 @@ class RateLimiterTest {
     assertThat(capped.tryAcquire("a")).isFalse();
     assertThat(capped.tryAcquire("b")).isTrue();
   }
+
+  // A sweep running next to a request for an expired key must not drop the hit that request records.
+  @Test
+  void hitRecordedWhileTheKeyIsBeingSwept_isNotLost() throws Exception {
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    try {
+      for (int i = 0; i < 20_000; i++) {
+        AtomicLong time = new AtomicLong(0);
+        RateLimiter one = new RateLimiter(1, 10, time::get);
+        one.tryAcquire("k");
+        time.set(100); // "k" is expired: the next call, on any key, sweeps
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        var hit = pool.submit(() -> { start.await(); return one.tryAcquire("k"); });
+        var sweeper = pool.submit(() -> { start.await(); return one.tryAcquire("other"); });
+        assertThat(hit.get()).isTrue();
+        sweeper.get();
+
+        assertThat(one.tryAcquire("k")).as("iteration %d", i).isFalse();
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+  }
 }
