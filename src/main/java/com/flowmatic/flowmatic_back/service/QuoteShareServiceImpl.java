@@ -9,8 +9,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
@@ -34,6 +36,7 @@ public class QuoteShareServiceImpl implements QuoteShareService {
 
   static final int DEFAULT_DAYS = 30;
   private static final int TOKEN_BYTES = 32;
+  private static final Set<QuoteStatus> SHAREABLE = EnumSet.of(QuoteStatus.SENT, QuoteStatus.SIGNED, QuoteStatus.PAID);
   /** 32 bytes in unpadded base64url = 43 characters. Anything else cannot be one of our tokens. */
   private static final Pattern TOKEN_FORMAT = Pattern.compile("[A-Za-z0-9_-]{43}");
   /** One message for every failure: the caller must not learn whether a token existed, expired or was revoked. */
@@ -60,8 +63,10 @@ public class QuoteShareServiceImpl implements QuoteShareService {
     // Locked row: two simultaneous requests cannot both leave an active link behind.
     Quote quote = quoteRepository.findByIdAndAgencyIdForUpdate(quoteId, user.getAgency().getId())
         .orElseThrow(() -> notFound(quoteId));
-    if (quote.getStatus() == QuoteStatus.CANCELLED) {
-      throw new BadRequestException("Un devis annulé ne peut pas être partagé");
+    if (!SHAREABLE.contains(quote.getStatus())) {
+      throw new BadRequestException(quote.getStatus() == QuoteStatus.PENDING
+          ? "Marquez le devis comme envoyé avant de le partager"
+          : "Un devis annulé ne peut pas être partagé");
     }
     Instant now = clock.instant();
     revokeActive(quoteId, now);
@@ -83,7 +88,7 @@ public class QuoteShareServiceImpl implements QuoteShareService {
   @Override
   @Transactional(readOnly = true)
   public ShareLinkStatusResponse getStatus(Long quoteId, String userEmail) {
-    if (findQuoteForUser(quoteId, userEmail).getStatus() == QuoteStatus.CANCELLED) {
+    if (!SHAREABLE.contains(findQuoteForUser(quoteId, userEmail).getStatus())) {
       return new ShareLinkStatusResponse(false, null, null); // the public read answers 404 for these
     }
     Instant now = clock.instant();
@@ -111,7 +116,7 @@ public class QuoteShareServiceImpl implements QuoteShareService {
     }
     QuoteShareLink link = linkRepository.findByTokenHash(sha256(token))
         .filter(l -> l.getRevokedAt() == null && clock.instant().isBefore(l.getExpiresAt()))
-        .filter(l -> l.getQuote().getStatus() != QuoteStatus.CANCELLED) // ponytail: cancelled = same 404, no flag
+        .filter(l -> SHAREABLE.contains(l.getQuote().getStatus())) // ponytail: not shareable = same 404, no flag
         .orElseThrow(() -> new ResourceNotFoundException(GONE));
     return PublicQuoteResponse.from(link.getQuote(), link.getExpiresAt());
   }

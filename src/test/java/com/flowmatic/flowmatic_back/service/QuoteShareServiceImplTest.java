@@ -165,21 +165,24 @@ class QuoteShareServiceImplTest {
     assertThatCode(() -> service.getPublicQuote(second.token())).doesNotThrowAnyException();
   }
 
-  @Test
-  void create_cancelledQuote_isRejected_andNothingIsSaved() {
-    quote.setStatus(QuoteStatus.CANCELLED);
+  @ParameterizedTest
+  @CsvSource({
+      "CANCELLED,Un devis annulé ne peut pas être partagé",
+      "PENDING,Marquez le devis comme envoyé avant de le partager" })
+  void create_nonShareableQuote_isRejected_andNothingIsSaved(QuoteStatus status, String message) {
+    quote.setStatus(status);
 
-    assertThatThrownBy(() -> create()).isInstanceOf(BadRequestException.class)
-        .hasMessage("Un devis annulé ne peut pas être partagé");
+    assertThatThrownBy(() -> create()).isInstanceOf(BadRequestException.class).hasMessage(message);
     verify(linkRepository, never()).save(any());
   }
 
   // ---- status ----
 
-  @Test
-  void status_cancelledQuote_isInactive_evenWithAnUnexpiredLink() {
+  @ParameterizedTest
+  @EnumSource(value = QuoteStatus.class, names = { "PENDING", "CANCELLED" })
+  void status_nonShareableQuote_isInactive_evenWithAnUnexpiredLink(QuoteStatus status) {
     create();
-    quote.setStatus(QuoteStatus.CANCELLED);
+    quote.setStatus(status);
 
     assertThat(service.getStatus(5L, "employe@test.com")).isEqualTo(new ShareLinkStatusResponse(false, null, null));
   }
@@ -273,17 +276,19 @@ class QuoteShareServiceImplTest {
     assertThatThrownBy(() -> service.getPublicQuote(created.token())).isInstanceOf(ResourceNotFoundException.class);
   }
 
-  @Test
-  void publicQuote_cancelledQuote_isGone() {
+  @ParameterizedTest
+  @EnumSource(value = QuoteStatus.class, names = { "PENDING", "CANCELLED" })
+  void publicQuote_nonShareableQuote_isGone(QuoteStatus status) {
     ShareLinkCreatedResponse created = create();
-    quote.setStatus(QuoteStatus.CANCELLED);
+    quote.setStatus(status);
 
-    assertThatThrownBy(() -> service.getPublicQuote(created.token())).isInstanceOf(ResourceNotFoundException.class);
+    assertThatThrownBy(() -> service.getPublicQuote(created.token()))
+        .isInstanceOf(ResourceNotFoundException.class).hasMessage(GONE);
   }
 
   @ParameterizedTest
-  @EnumSource(value = QuoteStatus.class, names = { "PENDING", "SENT", "SIGNED", "PAID" })
-  void publicQuote_nonCancelledStatuses_areVisible(QuoteStatus status) {
+  @EnumSource(value = QuoteStatus.class, names = { "SENT", "SIGNED", "PAID" })
+  void publicQuote_shareableStatuses_areVisible(QuoteStatus status) {
     ShareLinkCreatedResponse created = create();
     quote.setStatus(status);
 
