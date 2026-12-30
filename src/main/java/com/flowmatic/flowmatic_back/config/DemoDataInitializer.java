@@ -54,9 +54,19 @@ public class DemoDataInitializer implements ApplicationRunner {
       return;
     }
     createAgency();
+    boolean photosAvailable = true;
     for (DemoQuotes.Demo demo : DemoQuotes.all()) {
       QuoteCreateRequest request = demo.request();
-      request.setCoverImageUrl(coverImage(demo.photoQuery()));
+      if (photosAvailable) {
+        try {
+          images.search(demo.photoQuery(), 1).stream().findFirst()
+              .ifPresent(image -> request.setCoverImageUrl(image.getUrl()));
+        } catch (RuntimeException e) {
+          // photos are optional: stop asking, each attempt on a dead service costs a timeout
+          photosAvailable = false;
+          log.warn("Cover photos unavailable, creating the quotes without them");
+        }
+      }
       Long id = quotes.createQuote(request, EMAIL).getId();
       // walk the real lifecycle, so the history looks like a real one
       for (QuoteStatus status : demo.statuses()) {
@@ -84,15 +94,5 @@ public class DemoDataInitializer implements ApplicationRunner {
         Annulation : acompte retenu jusqu'à 60 jours avant le départ, 100 % à moins de 30 jours.
         Passeport valable 6 mois après la date de retour. Assurance voyage fortement recommandée.""");
     agencies.updateAgency(branding, EMAIL);
-  }
-
-  /** A missing photo must never stop the seeding. */
-  private String coverImage(String query) {
-    try {
-      return images.search(query, 1).stream().findFirst().map(image -> image.getUrl()).orElse("");
-    } catch (RuntimeException e) {
-      log.warn("No cover photo for '{}'", query);
-      return "";
-    }
   }
 }
