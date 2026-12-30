@@ -109,4 +109,28 @@ class RateLimiterTest {
       pool.shutdownNow();
     }
   }
+
+  // A request can be overtaken between reading the clock and recording its hit: the older time must not end up last,
+  // or the sweep judges the whole key expired. The clock lambda plays the overtaking request, so no threads needed.
+  @Test
+  void overtakenRequest_doesNotMakeTheSweepDropALiveCounter() {
+    AtomicLong time = new AtomicLong(0);
+    java.util.concurrent.atomic.AtomicBoolean overtake = new java.util.concurrent.atomic.AtomicBoolean();
+    RateLimiter[] two = new RateLimiter[1];
+    two[0] = new RateLimiter(2, 10, () -> {
+      long read = time.get();
+      if (overtake.getAndSet(false)) {
+        time.set(5);
+        two[0].tryAcquire("k");
+      }
+      return read;
+    });
+    overtake.set(true);
+    assertThat(two[0].tryAcquire("k")).isTrue();
+
+    time.set(12); // the hit made at 5 is still inside the window
+    two[0].tryAcquire("other"); // sweeps
+
+    assertThat(two[0].tryAcquire("k")).isFalse();
+  }
 }

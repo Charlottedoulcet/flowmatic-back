@@ -62,12 +62,14 @@ public class RateLimiter {
     // compute() is atomic per key: the sweep cannot drop this deque between reading it and recording the hit.
     hits.compute(key, (k, existing) -> {
       Deque<Long> timestamps = existing != null ? existing : new ArrayDeque<>();
-      while (!timestamps.isEmpty() && now - timestamps.peekFirst() > windowMs) {
+      // Read under the key's lock: hits are then appended in time order, which the sweep (peekLast) relies on.
+      long time = clock.getAsLong();
+      while (!timestamps.isEmpty() && time - timestamps.peekFirst() > windowMs) {
         timestamps.pollFirst();
       }
       allowed[0] = timestamps.size() < max;
       if (allowed[0]) {
-        timestamps.addLast(now);
+        timestamps.addLast(time);
       }
       return timestamps;
     });
