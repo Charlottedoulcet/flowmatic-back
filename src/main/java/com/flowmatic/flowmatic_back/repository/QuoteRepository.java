@@ -33,7 +33,7 @@ public interface QuoteRepository extends JpaRepository<Quote, Long>, JpaSpecific
 
   public Optional<Quote> findByIdAndAgencyId(Long id, Long agencyId);
 
-  /** Row lock, so two concurrent share-link creations on one quote run one after the other. */
+  /** Row lock, so concurrent writes on one quote (update, status, delete, share link) run one after the other. */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT q FROM Quote q WHERE q.id = :id AND q.agency.id = :agencyId")
   Optional<Quote> findByIdAndAgencyIdForUpdate(@Param("id") Long id, @Param("agencyId") Long agencyId);

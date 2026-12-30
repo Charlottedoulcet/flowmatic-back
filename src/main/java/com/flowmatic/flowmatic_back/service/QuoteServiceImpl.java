@@ -118,7 +118,7 @@ public class QuoteServiceImpl implements QuoteService {
   @Transactional
   public QuoteListResponse updateStatus(Long quoteId, QuoteStatus newStatus, String userEmail) {
     User user = findUserByEmail(userEmail);
-    Quote quote = findQuoteForAgency(quoteId, user.getAgency().getId());
+    Quote quote = findQuoteForUpdate(quoteId, user.getAgency().getId());
     QuoteStatus previous = quote.getStatus();
     validateStatusTransition(previous, newStatus);
     quote.setStatus(newStatus);
@@ -153,7 +153,7 @@ public class QuoteServiceImpl implements QuoteService {
   @Transactional
   public QuoteResponse updateQuote(Long id, QuoteUpdateRequest request, String userEmail) {
     User user = findUserByEmail(userEmail);
-    Quote quote = findQuoteForAgency(id, user.getAgency().getId());
+    Quote quote = findQuoteForUpdate(id, user.getAgency().getId());
     if (quote.getStatus() != QuoteStatus.PENDING && quote.getStatus() != QuoteStatus.SENT) {
       throw new BadRequestException("Un devis signé, payé ou annulé ne peut plus être modifié");
     }
@@ -174,9 +174,8 @@ public class QuoteServiceImpl implements QuoteService {
   @Transactional
   public void deleteQuote(Long id, String userEmail) {
     User user = findUserByEmail(userEmail);
-    // Row lock (same as share-link create/revoke): no link can be inserted between the bulk deletes and the quote delete.
-    Quote quote = quoteRepository.findByIdAndAgencyIdForUpdate(id, user.getAgency().getId())
-        .orElseThrow(() -> new ResourceNotFoundException("Devis avec l'id " + id + " introuvable"));
+    // The row lock also stops a share link from being inserted between the bulk deletes and the quote delete.
+    Quote quote = findQuoteForUpdate(id, user.getAgency().getId());
     if (quote.getStatus() == QuoteStatus.SIGNED || quote.getStatus() == QuoteStatus.PAID
         || quote.getSignedAt() != null) {
       throw new BadRequestException("Un devis signé ou payé ne peut pas être supprimé");
@@ -297,6 +296,12 @@ public class QuoteServiceImpl implements QuoteService {
 
   private Quote findQuoteForAgency(Long quoteId, Long agencyId) {
     return quoteRepository.findByIdAndAgencyId(quoteId, agencyId)
+        .orElseThrow(() -> new ResourceNotFoundException("Devis avec l'id " + quoteId + " introuvable"));
+  }
+
+  /** Row lock: status checks and writes on one quote run one after the other, so none works on a stale status. */
+  private Quote findQuoteForUpdate(Long quoteId, Long agencyId) {
+    return quoteRepository.findByIdAndAgencyIdForUpdate(quoteId, agencyId)
         .orElseThrow(() -> new ResourceNotFoundException("Devis avec l'id " + quoteId + " introuvable"));
   }
 
