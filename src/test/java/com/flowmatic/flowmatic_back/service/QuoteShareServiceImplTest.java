@@ -39,6 +39,7 @@ import com.flowmatic.flowmatic_back.entity.Quote;
 import com.flowmatic.flowmatic_back.entity.QuoteShareLink;
 import com.flowmatic.flowmatic_back.entity.User;
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
+import com.flowmatic.flowmatic_back.exception.BadRequestException;
 import com.flowmatic.flowmatic_back.exception.ResourceNotFoundException;
 import com.flowmatic.flowmatic_back.repository.QuoteRepository;
 import com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository;
@@ -164,7 +165,24 @@ class QuoteShareServiceImplTest {
     assertThatCode(() -> service.getPublicQuote(second.token())).doesNotThrowAnyException();
   }
 
+  @Test
+  void create_cancelledQuote_isRejected_andNothingIsSaved() {
+    quote.setStatus(QuoteStatus.CANCELLED);
+
+    assertThatThrownBy(() -> create()).isInstanceOf(BadRequestException.class)
+        .hasMessage("Un devis annulé ne peut pas être partagé");
+    verify(linkRepository, never()).save(any());
+  }
+
   // ---- status ----
+
+  @Test
+  void status_cancelledQuote_isInactive_evenWithAnUnexpiredLink() {
+    create();
+    quote.setStatus(QuoteStatus.CANCELLED);
+
+    assertThat(service.getStatus(5L, "employe@test.com")).isEqualTo(new ShareLinkStatusResponse(false, null, null));
+  }
 
   @Test
   void status_noLink_isInactiveWithNullDates() {

@@ -41,7 +41,7 @@ public class QuoteShareController {
           + "expiresInDays is optional: 1 to 365, default 30. The public page is served by the front at /p/{token}.")
   @ApiResponses({
       @ApiResponse(responseCode = "201", description = "Created: token and expiry"),
-      @ApiResponse(responseCode = "400", description = "expiresInDays outside 1..365"),
+      @ApiResponse(responseCode = "400", description = "expiresInDays outside 1..365, or cancelled quote"),
       @ApiResponse(responseCode = "401", description = "Missing or invalid token"),
       @ApiResponse(responseCode = "403", description = "Role not allowed"),
       @ApiResponse(responseCode = "404", description = "Not found") })

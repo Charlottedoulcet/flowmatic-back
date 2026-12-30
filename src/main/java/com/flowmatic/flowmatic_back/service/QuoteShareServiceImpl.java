@@ -23,6 +23,7 @@ import com.flowmatic.flowmatic_back.entity.Quote;
 import com.flowmatic.flowmatic_back.entity.QuoteShareLink;
 import com.flowmatic.flowmatic_back.entity.User;
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
+import com.flowmatic.flowmatic_back.exception.BadRequestException;
 import com.flowmatic.flowmatic_back.exception.ResourceNotFoundException;
 import com.flowmatic.flowmatic_back.repository.QuoteRepository;
 import com.flowmatic.flowmatic_back.repository.QuoteShareLinkRepository;
@@ -59,6 +60,9 @@ public class QuoteShareServiceImpl implements QuoteShareService {
     // Locked row: two simultaneous requests cannot both leave an active link behind.
     Quote quote = quoteRepository.findByIdAndAgencyIdForUpdate(quoteId, user.getAgency().getId())
         .orElseThrow(() -> notFound(quoteId));
+    if (quote.getStatus() == QuoteStatus.CANCELLED) {
+      throw new BadRequestException("Un devis annulé ne peut pas être partagé");
+    }
     Instant now = clock.instant();
     revokeActive(quoteId, now);
 
@@ -79,7 +83,9 @@ public class QuoteShareServiceImpl implements QuoteShareService {
   @Override
   @Transactional(readOnly = true)
   public ShareLinkStatusResponse getStatus(Long quoteId, String userEmail) {
-    findQuoteForUser(quoteId, userEmail);
+    if (findQuoteForUser(quoteId, userEmail).getStatus() == QuoteStatus.CANCELLED) {
+      return new ShareLinkStatusResponse(false, null, null); // the public read answers 404 for these
+    }
     Instant now = clock.instant();
     return linkRepository.findByQuoteIdAndRevokedAtIsNull(quoteId).stream()
         .filter(l -> now.isBefore(l.getExpiresAt()))
