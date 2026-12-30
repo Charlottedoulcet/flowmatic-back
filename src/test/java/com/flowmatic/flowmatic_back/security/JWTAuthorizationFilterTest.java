@@ -62,7 +62,7 @@ class JWTAuthorizationFilterTest {
   void validToken_authenticatesWithEmailNameAndCurrentDbRoles() throws Exception {
     when(users.findById(5L)).thenReturn(Optional.of(user(Role.EMPLOYEE)));
 
-    MockHttpServletResponse res = call(tokens.createToken(5L, 1L, Set.of("ROLE_ADMIN", "ROLE_EMPLOYEE")));
+    MockHttpServletResponse res = call(tokens.createToken(5L, 1L, Set.of("ROLE_ADMIN", "ROLE_EMPLOYEE"), 0));
 
     assertThat(res.getStatus()).isEqualTo(200);
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -75,7 +75,7 @@ class JWTAuthorizationFilterTest {
   void deletedUser_is401() throws Exception {
     when(users.findById(5L)).thenReturn(Optional.empty());
 
-    assertThat(call(tokens.createToken(5L, 1L, Set.of("ROLE_ADMIN"))).getStatus()).isEqualTo(401);
+    assertThat(call(tokens.createToken(5L, 1L, Set.of("ROLE_ADMIN"), 0)).getStatus()).isEqualTo(401);
     assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
   }
 

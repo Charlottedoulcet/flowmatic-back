@@ -5,7 +5,7 @@
 		<parent>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-parent</artifactId>
-			<version>3.5.11</version>
+			<version>3.5.16</version>
 			<relativePath/> <!-- lookup parent from repository -->
 		</parent>
 		<groupId>com.flowmatic</groupId>
@@ -37,8 +37,6 @@
 			<dependency>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-starter-security</artifactId>
-				<version>3.5.11</version>
-				<scope>compile</scope>
 			</dependency>
 			<dependency>
 				<groupId>org.springframework.boot</groupId>
@@ -90,18 +88,6 @@
         <artifactId>spring-dotenv</artifactId>
         <version>4.0.0</version>
 			</dependency>
-			<dependency>
-			  <groupId>org.mockito</groupId>
-			  <artifactId>mockito-core</artifactId>
-			  <version>5.14.2</version>
-			  <scope>test</scope>
-      </dependency>
-			<dependency>
-			  <groupId>org.mockito</groupId>
-			  <artifactId>mockito-inline</artifactId>
-			  <version>5.2.0</version>
-			  <scope>test</scope>
-  		</dependency>
 			<dependency>
         <groupId>com.auth0</groupId>
         <artifactId>java-jwt</artifactId>

@@ -129,4 +129,31 @@ class RequestIdFilterTest {
       assertThat(LogCapture.text(logs.at(Level.INFO).get(0))).contains("/api/public/quotesx").doesNotContain("redacted");
     }
   }
+
+  @Test
+  void publicShareToken_isRedacted_whenThePathIsDisguised() throws Exception {
+    String token = "SECRETtoken" + "x".repeat(32);
+    for (String uri : new String[] { "/api/public/quot%65s/" + token, "/api/%70ublic/quotes/" + token,
+        "//api/public//quotes/" + token, "/api/public;a=b/quotes/" + token, "/api/public/quotes%2F" + token,
+        "/api/public/quot%zzes/" + token }) {
+      try (LogCapture logs = new LogCapture(RequestIdFilter.class)) {
+        run(new MockHttpServletRequest("GET", uri), new MockHttpServletResponse());
+
+        assertThat(LogCapture.text(logs.at(Level.INFO).get(0))).as(uri).doesNotContain("SECRET");
+      }
+    }
+  }
+
+  @Test
+  void publicShareToken_isRedacted_underAServletContextPath() throws Exception {
+    String token = "SECRETtoken" + "x".repeat(32);
+    MockHttpServletRequest req = new MockHttpServletRequest("GET", "/flow/api/public/quotes/" + token);
+    req.setContextPath("/flow");
+    try (LogCapture logs = new LogCapture(RequestIdFilter.class)) {
+      run(req, new MockHttpServletResponse());
+
+      assertThat(LogCapture.text(logs.at(Level.INFO).get(0)))
+          .contains("GET /flow/api/public/quotes/{redacted} -> 201").doesNotContain("SECRET");
+    }
+  }
 }

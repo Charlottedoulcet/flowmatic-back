@@ -44,7 +44,8 @@ public class SecurityConfig {
 
     JWTAuthenticationFilter authenticationFilter = new JWTAuthenticationFilter(
         customAuthenticationManager, jwtTokenService);
-    authenticationFilter.setFilterProcessesUrl("/api/auth/login");
+    // POST only: the default URL matcher accepted any method, so PUT/PATCH checked passwords past the limiter.
+    authenticationFilter.setRequiresAuthenticationRequestMatcher(RateLimitFilter.LOGIN);
 
     http
         .csrf(csrf -> csrf.disable())
@@ -60,6 +61,11 @@ public class SecurityConfig {
             new RateLimiter(60, MINUTE, System::currentTimeMillis, 100_000, true), MINUTE / 1000), JWTAuthenticationFilter.class)
         .addFilterAfter(RateLimitFilter.forExtraction(
             new RateLimiter(10, 60 * MINUTE, System::currentTimeMillis)), AuthorizationFilter.class)
+        // Unsplash (50 requests/h on the free plan) and Cloudinary are shared quotas: cap each user.
+        .addFilterAfter(RateLimitFilter.forImageSearch(
+            new RateLimiter(30, 60 * MINUTE, System::currentTimeMillis)), AuthorizationFilter.class)
+        .addFilterAfter(RateLimitFilter.forImageUpload(
+            new RateLimiter(30, 60 * MINUTE, System::currentTimeMillis)), AuthorizationFilter.class)
         .authorizeHttpRequests(auth -> auth
             .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
             .requestMatchers("/error").permitAll()

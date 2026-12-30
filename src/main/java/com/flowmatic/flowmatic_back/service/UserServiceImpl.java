@@ -91,6 +91,8 @@ public class UserServiceImpl implements UserService {
   @Override
   @Transactional
   public UserResponse updateUser(Long id, UserUpdateRequest request, String userEmail) {
+    // First, before any user is loaded: a concurrent update must not write back a stale password or tokenVersion.
+    userRepository.lockByIdInCallerAgency(id, userEmail);
     User currentUser = findUserByEmail(userEmail);
     User user = userRepository.findByIdAndAgencyId(id, currentUser.getAgency().getId())
         .orElseThrow(() -> new ResourceNotFoundException("Employé non trouvé : " + id));
@@ -115,6 +117,7 @@ public class UserServiceImpl implements UserService {
 
     if (request.getPassword() != null && !request.getPassword().isBlank()) {
       user.setPassword(passwordEncoder.encode(request.getPassword()));
+      user.setTokenVersion(user.getTokenVersion() + 1); // revokes the tokens issued with the old password
     }
 
     user.getRoles().clear();

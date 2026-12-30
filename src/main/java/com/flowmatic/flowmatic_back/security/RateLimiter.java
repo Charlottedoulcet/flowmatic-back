@@ -58,17 +58,22 @@ public class RateLimiter {
         return !failClosedAtCapacity;
       }
     }
-    Deque<Long> timestamps = hits.computeIfAbsent(key, k -> new ArrayDeque<>());
-    synchronized (timestamps) {
-      while (!timestamps.isEmpty() && now - timestamps.peekFirst() > windowMs) {
+    boolean[] allowed = new boolean[1];
+    // compute() is atomic per key: the sweep cannot drop this deque between reading it and recording the hit.
+    hits.compute(key, (k, existing) -> {
+      Deque<Long> timestamps = existing != null ? existing : new ArrayDeque<>();
+      // Read under the key's lock: hits are then appended in time order, which the sweep (peekLast) relies on.
+      long time = clock.getAsLong();
+      while (!timestamps.isEmpty() && time - timestamps.peekFirst() > windowMs) {
         timestamps.pollFirst();
       }
-      if (timestamps.size() >= max) {
-        return false;
+      allowed[0] = timestamps.size() < max;
+      if (allowed[0]) {
+        timestamps.addLast(time);
       }
-      timestamps.addLast(now);
-      return true;
-    }
+      return timestamps;
+    });
+    return allowed[0];
   }
 
   int size() {
@@ -82,10 +87,9 @@ public class RateLimiter {
       return;
     }
     lastSweep = now;
-    hits.entrySet().removeIf(e -> {
-      synchronized (e.getValue()) {
-        return e.getValue().isEmpty() || now - e.getValue().peekLast() > windowMs;
-      }
-    });
+    for (String key : hits.keySet()) {
+      hits.computeIfPresent(key,
+          (k, timestamps) -> timestamps.isEmpty() || now - timestamps.peekLast() > windowMs ? null : timestamps);
+    }
   }
 }

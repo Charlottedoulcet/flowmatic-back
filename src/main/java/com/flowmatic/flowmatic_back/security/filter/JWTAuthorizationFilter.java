@@ -66,6 +66,12 @@ public class JWTAuthorizationFilter extends BasicAuthenticationFilter {
           .map(UserDetail::new)
           .orElseThrow(() -> new IllegalArgumentException("unknown user"));
 
+      // Tokens issued before this claim existed count as version 0, so a deploy logs nobody out.
+      Integer tokenVersion = jwt.getClaim("tokenVersion").asInt();
+      if ((tokenVersion == null ? 0 : tokenVersion) != user.getUser().getTokenVersion()) {
+        throw new IllegalArgumentException("revoked token");
+      }
+
       SecurityContextHolder.getContext().setAuthentication(
           new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
 
