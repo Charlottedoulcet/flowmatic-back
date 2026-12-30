@@ -1,5 +1,6 @@
 package com.flowmatic.flowmatic_back.repository;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -9,12 +10,20 @@ import org.springframework.data.jpa.domain.Specification;
 import com.flowmatic.flowmatic_back.entity.Quote;
 import com.flowmatic.flowmatic_back.entity.enums.QuoteStatus;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 
 public final class QuoteSpecifications {
 
   private static final char ESC = '\\';
   private static final String[] TEXT_FIELDS = { "clientName", "clientEmail", "destination", "referenceNumber" };
+
+  // Accent folding with PostgreSQL's built-in translate() (no extension): ACCENTED[i] becomes PLAIN[i]. The combining
+  // marks at the end of ACCENTED have no counterpart, so translate() deletes them (decomposed text, e.g. from PDFs).
+  private static final String ACCENTED = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝŸ"
+      + "\u0300\u0301\u0302\u0303\u0308\u030A\u0327";
+  private static final String PLAIN = "aaaaaaceeeeiiiinooooouuuuyyaaaaaaceeeeiiiinooooouuuuyy";
 
   private QuoteSpecifications() {
   }
@@ -31,15 +40,23 @@ public final class QuoteSpecifications {
         all.add(cb.equal(root.get("status"), status));
       }
       if (text != null && !text.isBlank()) {
-        String pattern = "%" + escape(text.trim().toLowerCase(Locale.ROOT)) + "%";
+        String pattern = "%" + escape(fold(text.trim())) + "%";
         Predicate[] any = new Predicate[TEXT_FIELDS.length];
         for (int i = 0; i < TEXT_FIELDS.length; i++) {
-          any[i] = cb.like(cb.lower(root.get(TEXT_FIELDS[i])), pattern, ESC);
+          any[i] = cb.like(fold(cb, root.get(TEXT_FIELDS[i])), pattern, ESC);
         }
         all.add(cb.or(any));
       }
       return cb.and(all.toArray(new Predicate[0]));
     };
+  }
+
+  private static String fold(String text) {
+    return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+  }
+
+  private static Expression<String> fold(CriteriaBuilder cb, Expression<String> field) {
+    return cb.lower(cb.function("translate", String.class, field, cb.literal(ACCENTED), cb.literal(PLAIN)));
   }
 
   private static String escape(String s) {
