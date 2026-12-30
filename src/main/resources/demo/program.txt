@@ -72,7 +72,7 @@ Le Grand Canyon|Balade sur le Rim Trail entre Mather Point et Yavapai, avec des 
 # Vietnam du Nord au Sud
 Hanoï et ses 36 rues|Arrivée et installation dans le vieux quartier, où chaque rue avait autrefois son métier. Après la promenade en cyclo-pousse, dégustation d'un phở et d'un café à l'œuf près du lac Hoan Kiem.|Voiture privée, 45 min|Dîner|Accueil, cyclo-pousse, guide francophone
 La baie d'Halong|Embarquement sur une jonque à taille humaine pour naviguer entre près de deux mille îlots. Exploration d'une grotte, kayak au pied des falaises et cours de nems sur le pont au coucher du soleil.|Route 2 h 30 et croisière|Pension complète|Croisière, kayak, cours de cuisine à bord
-La cité impériale|Tai-chi au lever du jour sur la baie, puis envol vers le centre du pays. À Hué, visite de la citadelle et du mausolée de Tu Duc, caché entre pins et étangs. Votre accompagnement sur place reste joignable à tout moment pour ajuster le rythme de la journée.|Route et vol intérieur, 5 h|Petit-déjeuner, brunch|Vol Hanoï - Hué, entrées aux monuments
+La cité impériale|Tai-chi au lever du jour sur la baie, puis envol vers le centre du pays. À Hué, visite de la citadelle et du mausolée de Tu Duc, caché entre pins et étangs.|Route et vol intérieur, 5 h|Petit-déjeuner, brunch|Vol Hanoï - Hué, entrées aux monuments
 Les lanternes de Hoi An|La route du col des Nuages offre de superbes vues sur la côte. L'ancien port marchand se découvre à pied le soir, quand les lanternes de soie se reflètent dans la rivière.|Route, 3 h 30|Petit-déjeuner|Chauffeur, billet de la vieille ville
 Le delta du Mékong|Vol vers le sud puis route entre vergers et rizières. Au lever du jour, les barques chargées de fruits se retrouvent au marché flottant de Cai Rang, avant le vol retour depuis Hô Chi Minh-Ville.|Vol et route, 6 h|Petit-déjeuner, déjeuner chez l'habitant|Vol intérieur, barque privée, déjeuner local
 @Hôtel du Vieux Quartier|Petit hôtel soigné, au calme dans une ruelle du centre historique.
@@ -82,7 +82,7 @@ Le delta du Mékong|Vol vers le sud puis route entre vergers et rizières. Au le
 @Mekong Eco Lodge|Bungalows en bambou au milieu des vergers.
 # Escapade à Lisbonne
 Alfama et le fado|Arrivée et dépôt des bagages, puis montée vers le château Saint-Georges à travers des ruelles fleuries. La soirée se passe autour d'un dîner de fado dans une petite adresse de quartier.|Transfert privé, 25 min|Dîner|Transferts, carte de transport 72 h, dîner-spectacle
-Les trésors de Belém|Cloître manuélin des Hiéronymites, monument des Découvertes et tour de Belém au bord du Tage. Pause gourmande avec des pastéis tout juste sortis du four. Votre accompagnement sur place reste joignable à tout moment pour ajuster le rythme de la journée.|Tramway, 30 min|Petit-déjeuner|Billets coupe-file pour le monastère et la tour
+Les trésors de Belém|Cloître manuélin des Hiéronymites, monument des Découvertes et tour de Belém au bord du Tage. Pause gourmande avec des pastéis tout juste sortis du four.|Tramway, 30 min|Petit-déjeuner|Billets coupe-file pour le monastère et la tour
 Les palais de Sintra|Train jusqu'aux collines verdoyantes et visite du palais de Pena aux couleurs vives. Retour par Cabo da Roca, le point le plus occidental d'Europe, avant le vol du soir.|Train et minibus, 3 h|Petit-déjeuner|Entrée au palais de Pena, minibus vers la côte
 @Palácio Alfama|Ancienne demeure aux azulejos, terrasse avec vue sur le Tage.
 # Canada, l'été indien
@@ -108,16 +108,16 @@ Fès, la savante|Remontée vers le nord à travers le Moyen Atlas et la forêt d
 # Norvège, fjords et aurores
 Bergen la hanséatique|Arrivée et flânerie le long des maisons de bois colorées de Bryggen. Le funiculaire mène au mont Floyen, idéal pour les premières photos de la ville à l'heure bleue.|Navette aéroport, 30 min|Dîner libre|Navette, billet de funiculaire
 Le fjord le plus étroit|Train jusqu'à Voss puis croisière silencieuse entre des parois vertigineuses et des cascades gelées. Le célèbre train de Flam grimpe ensuite à travers la montagne.|Train et bateau, 6 h|Petit-déjeuner|Billets Norway in a Nutshell
-Au-delà du cercle polaire|Vol vers la porte de l'Arctique et temps libre pour la cathédrale arctique et le musée polaire. Briefing du soir sur les réglages photo pour les aurores boréales. Votre accompagnement sur place reste joignable à tout moment pour ajuster le rythme de la journée.|Train et vol intérieur, 6 h|Petit-déjeuner|Vol Bergen - Tromsø, atelier photo
+Au-delà du cercle polaire|Vol vers la porte de l'Arctique et temps libre pour la cathédrale arctique et le musée polaire. Briefing du soir sur les réglages photo pour les aurores boréales.|Train et vol intérieur, 6 h|Petit-déjeuner|Vol Bergen - Tromsø, atelier photo
 La chasse aux aurores|Votre guide photographe choisit la destination selon la couverture nuageuse, parfois jusqu'à la frontière finlandaise. Boissons chaudes autour du feu en attendant que le ciel s'anime.|Minibus, selon la météo|Petit-déjeuner, soupe en soirée|Guide photographe, combinaison grand froid, trépied
 @Bryggen Hotel|Hôtel au charme nordique à côté du vieux quai.
 @Fretheim Lodge|Hôtel historique au bord du fjord.
 @Arctic Harbour|Hôtel moderne sur le port de Tromsø, chambres vue mer.
 # Croatie, îles de l'Adriatique
-Le palais de Dioclétien|Arrivée à Split et promenade dans un palais romain devenu quartier vivant. Dégustation de poisson grillé sur la Riva, face au port et aux ferries du lendemain. Votre accompagnement sur place reste joignable à tout moment pour ajuster le rythme de la journée.|Transfert privé, 40 min|Dîner libre|Transfert, visite guidée du palais
-Hvar et les Pakleni|Catamaran vers l'île la plus ensoleillée de Croatie. Montée à la forteresse, puis taxi-bateau vers les criques turquoise des îles Pakleni. Votre accompagnement sur place reste joignable à tout moment pour ajuster le rythme de la journée.|Ferry, 1 h|Petit-déjeuner|Billets de ferry, taxi-bateau
+Le palais de Dioclétien|Arrivée à Split et promenade dans un palais romain devenu quartier vivant. Dégustation de poisson grillé sur la Riva, face au port et aux ferries du lendemain.|Transfert privé, 40 min|Dîner libre|Transfert, visite guidée du palais
+Hvar et les Pakleni|Catamaran vers l'île la plus ensoleillée de Croatie. Montée à la forteresse, puis taxi-bateau vers les criques turquoise des îles Pakleni.|Ferry, 1 h|Petit-déjeuner|Billets de ferry, taxi-bateau
 Korčula la fortifiée|La vieille ville, disposée en arêtes de poisson pour briser le vent, revendique la naissance de Marco Polo. Visite d'un domaine et dégustation de vin blanc local.|Ferry, 1 h 30|Petit-déjeuner, dégustation|Ferry, visite du vignoble
-Les remparts de Dubrovnik|Deux kilomètres de chemin de ronde entre toits rouges et mer, à faire tôt pour éviter la chaleur. L'après-midi, baignade sur l'île de Lokrum avant le vol retour. Votre accompagnement sur place reste joignable à tout moment pour ajuster le rythme de la journée.|Ferry et bus, 3 h|Petit-déjeuner|Billets pour les remparts et la navette de Lokrum
+Les remparts de Dubrovnik|Deux kilomètres de chemin de ronde entre toits rouges et mer, à faire tôt pour éviter la chaleur. L'après-midi, baignade sur l'île de Lokrum avant le vol retour.|Ferry et bus, 3 h|Petit-déjeuner|Billets pour les remparts et la navette de Lokrum
 @Villa Diocletian|Chambres d'hôtes dans une maison en pierre du vieux centre.
 @Hôtel Lavanda|Hôtel avec piscine à quelques minutes du port.
 @Kula Guesthouse|Maison familiale près de la porte de la vieille ville.
