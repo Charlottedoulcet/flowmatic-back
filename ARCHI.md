@@ -2,6 +2,7 @@
 
 Single architecture reference for the whole project. Each repository has its own README for setup.
 Request and response schemas are described by the OpenAPI spec (Swagger UI, see the README).
+How the app works, in one diagram: [docs/app-overview.mmd](docs/app-overview.mmd).
 
 ## Overview
 
