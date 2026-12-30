@@ -1,0 +1,54 @@
+%% How Flowmatic works, from the receptive's PDF to the client's proposal.
+flowchart TD
+    subgraph people [People]
+        Admin([Agency admin])
+        Employee([Travel agent])
+        Client([Client])
+    end
+
+    subgraph front [Frontend - React]
+        Settings[Branding, terms, employees]
+        Dashboard[Dashboard: search, filters, stats]
+        Form[Quote form]
+        Preview[Branded preview / print to PDF]
+        Public[Public page /p/token]
+    end
+
+    subgraph back [Backend - Spring Boot REST API]
+        Auth[JWT login, roles, one agency per user]
+        Extract[PDF extraction]
+        Quotes[Quotes, status history, share links]
+        Media[Image search and upload]
+    end
+
+    DB[(PostgreSQL)]
+    Claude[[Claude API]]
+    Unsplash[[Unsplash]]
+    Cloudinary[[Cloudinary]]
+
+    Admin --> Settings
+    Employee --> Dashboard
+    Dashboard --> Form
+    Form -->|upload receptive PDF| Extract
+    Extract <--> Claude
+    Extract -->|pre-fills, nothing saved yet| Form
+    Form -->|pick cover photo| Media
+    Settings -->|upload logo| Media
+    Media <--> Unsplash
+    Media <--> Cloudinary
+    Form -->|save| Quotes
+    Quotes <--> DB
+    Quotes --> Preview
+    Preview -->|share link once sent| Public
+    Client --> Public
+    Auth -. protects every private call .- Quotes
+    Auth <--> DB
+
+    subgraph life [Quote lifecycle]
+        direction LR
+        PENDING --> SENT --> SIGNED --> PAID
+        PENDING --> CANCELLED
+        SENT --> CANCELLED
+        SIGNED --> CANCELLED
+    end
+    Quotes -.- life
