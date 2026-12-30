@@ -208,4 +208,10 @@ class PdfExtractionServiceTest {
     assertTrue(prompt.contains("\"endDate\": string (yyyy-MM-dd format)"));
     assertFalse(prompt.contains("dd/MM/yyyy"));
   }
+
+  @Test
+  void promptKeepsCancellationOutOfPaymentConditions() throws IOException {
+    String prompt = new ClassPathResource("prompts/extraction-prompt.txt").getContentAsString(StandardCharsets.UTF_8);
+    assertTrue(prompt.contains("Cancellation terms are NOT a payment condition"));
+  }
 }

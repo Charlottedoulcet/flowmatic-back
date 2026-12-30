@@ -55,4 +55,5 @@ RULES:
 - For supplements: these are optional extras ON TOP of the base price
 - pricePerPerson is the BASE trip price, NOT supplements
 - For accommodations: only use description text that actually appears in the PDF. Do NOT generate or summarize descriptions — if no description text exists, use null
-- For paymentConditions: extract payment terms (acompte, solde, etc.) from the PDF
+- For paymentConditions: list ONLY amounts the client pays (acompte, solde, etc.), each with a percentage. If the PDF names the balance ("solde") without a percentage, use 100 minus the other percentages
+- Cancellation terms are NOT a payment condition: never give them their own entry. Append them, shortened, to the description of the balance (500 characters maximum)
