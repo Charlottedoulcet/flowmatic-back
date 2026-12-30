@@ -115,6 +115,8 @@ erDiagram
         string primary_color
         string secondary_color
         text terms_and_conditions
+        timestamp created_at
+        timestamp updated_at
     }
     users {
         bigint id PK
@@ -124,6 +126,8 @@ erDiagram
         string first_name
         string last_name
         int token_version
+        timestamp created_at
+        timestamp updated_at
     }
     user_roles {
         bigint user_id FK
@@ -139,19 +143,31 @@ erDiagram
         string client_email
         int participant_count
         string destination
+        text travel_wishes
+        string cover_image_url
         date start_date
         date end_date
         decimal price_per_person
         string currency
         string status
         timestamp signed_at
+        timestamp created_at
+        timestamp updated_at
     }
     quote_days {
         bigint quote_id FK
         int day_number
         string date "free text"
         string title
+        text summary
+        string night_location
         text description
+        string transport_duration
+        string accommodation_name
+        string accommodation_location
+        string room_type
+        string meals
+        string included_in_day
     }
     quote_inclusions {
         bigint quote_id FK
@@ -176,6 +192,7 @@ erDiagram
         string name
         string location
         string rating
+        text description
         int display_order
     }
     quote_status_history {
