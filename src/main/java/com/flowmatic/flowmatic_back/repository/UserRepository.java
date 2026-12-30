@@ -25,7 +25,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
   /**
    * Row lock until the transaction ends. Selects the id only, so no entity is cached before the lock is held:
    * call it before loading that user, and the load then sees what concurrent updates committed.
+   * Only a user of the caller's agency is locked: a guessed id from elsewhere locks nothing.
    */
-  @Query(value = "SELECT id FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
-  Optional<Long> lockById(@Param("id") Long id);
+  @Query(value = "SELECT id FROM users WHERE id = :id AND agency_id = "
+      + "(SELECT agency_id FROM users WHERE lower(email) = lower(:callerEmail)) FOR UPDATE", nativeQuery = true)
+  Optional<Long> lockByIdInCallerAgency(@Param("id") Long id, @Param("callerEmail") String callerEmail);
 }

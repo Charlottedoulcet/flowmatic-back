@@ -1,6 +1,7 @@
 package com.flowmatic.flowmatic_back.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 
@@ -18,12 +19,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.flowmatic.flowmatic_back.dto.request.user.UserUpdateRequest;
 import com.flowmatic.flowmatic_back.entity.Agency;
 import com.flowmatic.flowmatic_back.entity.User;
 import com.flowmatic.flowmatic_back.entity.enums.Role;
+import com.flowmatic.flowmatic_back.exception.ResourceNotFoundException;
 import com.flowmatic.flowmatic_back.mapper.UserMapper;
 import com.flowmatic.flowmatic_back.repository.AgencyRepository;
 import com.flowmatic.flowmatic_back.repository.UserRepository;
@@ -36,6 +41,8 @@ class UserUpdateConcurrencyTest {
   @Autowired UserService userService;
   @Autowired UserRepository users;
   @Autowired AgencyRepository agencies;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired PlatformTransactionManager transactionManager;
   @MockitoSpyBean UserMapper userMapper;
 
   private final ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -62,17 +69,7 @@ class UserUpdateConcurrencyTest {
   // Self-edit on purpose: the user is then both the caller and the target, loaded twice in the same transaction.
   @Test
   void updateRunningBesideAPasswordChange_doesNotRestoreTheOldVersionOrPassword() throws Exception {
-    agency = new Agency();
-    agency.setName("race");
-    agency = agencies.save(agency);
-    alice = new User();
-    alice.setAgency(agency);
-    alice.setFirstName("Alice");
-    alice.setLastName("Martin");
-    alice.setEmail(UUID.randomUUID() + "@race.test");
-    alice.setPassword("old-hash");
-    alice.setRoles(new HashSet<>(Set.of(Role.ADMIN)));
-    alice = users.save(alice);
+    createAlice();
 
     CountDownLatch nameUpdateHasRead = new CountDownLatch(1);
     CountDownLatch letNameUpdateCommit = new CountDownLatch(1);
@@ -98,4 +95,46 @@ class UserUpdateConcurrencyTest {
     assertThat(stored.getTokenVersion()).isEqualTo(1);
     assertThat(stored.getPassword()).isNotEqualTo("old-hash");
   }
+
+  // The row lock must not be reachable by guessing ids: another agency gets its 404 without touching the row.
+  @Test
+  void callerFromAnotherAgency_neverLocksOrWaitsOnTheTargetRow() throws Exception {
+    createAlice();
+    Agency otherAgency = new Agency();
+    otherAgency.setName("other");
+    otherAgency = agencies.save(otherAgency);
+    User mallory = save(otherAgency);
+    try {
+      new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+        jdbc.queryForList("SELECT id FROM users WHERE id = ? FOR UPDATE", alice.getId());
+        var foreignUpdate = pool.submit(
+            () -> userService.updateUser(alice.getId(), request("Eve", null), mallory.getEmail()));
+
+        assertThatThrownBy(() -> foreignUpdate.get(5, TimeUnit.SECONDS))
+            .hasCauseInstanceOf(ResourceNotFoundException.class);
+      });
+    } finally {
+      users.delete(users.findById(mallory.getId()).orElseThrow());
+      agencies.delete(otherAgency);
+    }
+  }
+
+  private void createAlice() {
+    agency = new Agency();
+    agency.setName("race");
+    agency = agencies.save(agency);
+    alice = save(agency);
+  }
+
+  private User save(Agency in) {
+    User user = new User();
+    user.setAgency(in);
+    user.setFirstName("Alice");
+    user.setLastName("Martin");
+    user.setEmail(UUID.randomUUID() + "@race.test");
+    user.setPassword("old-hash");
+    user.setRoles(new HashSet<>(Set.of(Role.ADMIN)));
+    return users.save(user);
+  }
 }
+
