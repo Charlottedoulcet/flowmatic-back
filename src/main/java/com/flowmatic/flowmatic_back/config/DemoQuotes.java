@@ -302,17 +302,22 @@ final class DemoQuotes {
       d.setDate(r.getStartDate().plusDays(i).toString());
       d.setTitle(day.title());
       d.setNightLocation(day.city());
-      d.setDescription(day.description());
+      String[] text = DemoProgram.day(r.getTitle(), i);
+      d.setSummary(text[0]);
+      d.setDescription(day.description() + " " + text[1]);
+      d.setTransportDuration(text[2]);
+      d.setMeals(text[3]);
+      d.setIncludedInDay(text[4]);
       d.setAccommodationName(day.hotel());
       d.setAccommodationLocation(day.city());
-      d.setRoomType("Chambre double");
-      d.setMeals("Petit-déjeuner");
+      d.setRoomType(roomType(r.getParticipantCount()));
       days.add(d);
 
       if (stays.stream().noneMatch(s -> s.getName().equals(day.hotel()))) {
         QuoteAccomodationRequest stay = new QuoteAccomodationRequest();
         stay.setName(day.hotel());
         stay.setLocation(day.city());
+        stay.setDescription(DemoProgram.hotel(day.hotel()));
         stay.setRating("4 étoiles");
         stay.setDisplayOrder(stays.size() + 1);
         stays.add(stay);
@@ -337,6 +342,13 @@ final class DemoQuotes {
     extra.setTotalPrice(new BigDecimal(supplementPrice).multiply(BigDecimal.valueOf(r.getParticipantCount())));
     extra.setCurrency(r.getCurrency());
     r.setSupplements(List.of(extra));
+  }
+
+  private static String roomType(int participants) {
+    if (participants == 1) {
+      return "Chambre individuelle";
+    }
+    return participants > 8 ? "Chambres partagées" : "Chambre double";
   }
 
   private static QuoteInclusionRequest inclusion(String description, boolean included) {
