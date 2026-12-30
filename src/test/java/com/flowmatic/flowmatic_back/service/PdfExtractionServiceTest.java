@@ -8,11 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 
+import java.io.IOException;
 import java.net.SocketTimeoutException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
@@ -140,5 +142,13 @@ class PdfExtractionServiceTest {
     var ex = assertThrows(ExtractionFailedException.class, () -> svc.extractFromPdf(validPdf()));
     assertEquals(GENERIC, ex.getMessage());
     assertNotNull(ex.getCause());
+  }
+
+  @Test
+  void promptAsksForIsoTripDates() throws IOException {
+    String prompt = new ClassPathResource("prompts/extraction-prompt.txt").getContentAsString(StandardCharsets.UTF_8);
+    assertTrue(prompt.contains("\"startDate\": string (yyyy-MM-dd format)"));
+    assertTrue(prompt.contains("\"endDate\": string (yyyy-MM-dd format)"));
+    assertFalse(prompt.contains("dd/MM/yyyy"));
   }
 }
