@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,11 +17,8 @@ class TimestampJsonTest {
   @Autowired ObjectMapper json;
 
   @Test
-  void timestampsCarryTheirZone_soTheBrowserShowsLocalTime() throws Exception {
-    LocalDateTime serverTime = LocalDateTime.of(2026, 1, 2, 14, 30);
-    String expected = serverTime.atZone(ZoneId.systemDefault()).toInstant().toString();
-
-    assertThat(json.writeValueAsString(serverTime)).isEqualTo("\"" + expected + "\"").endsWith("Z\"");
+  void timestampsAreSentAsUtc() throws Exception {
+    assertThat(json.writeValueAsString(LocalDateTime.of(2026, 1, 2, 14, 30))).isEqualTo("\"2026-01-02T14:30:00Z\"");
   }
 
   @Test
