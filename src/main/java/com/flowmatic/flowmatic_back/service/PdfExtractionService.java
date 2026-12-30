@@ -37,7 +37,7 @@ public class PdfExtractionService {
   @Value("${ANTHROPIC_API_KEY}")
   private String apiKey;
 
-  private static final String MODEL = "claude-sonnet-4-6";
+  private static final String MODEL = "claude-sonnet-5-6";
   private static final String API_URL = "https://api.anthropic.com/v1/messages";
   private static final long MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024;
 
@@ -79,7 +79,9 @@ public class PdfExtractionService {
 
       Map<String, Object> requestBody = Map.of(
           "model", MODEL,
-          "max_tokens", 16000,
+          "max_tokens", 32000, // thinking counts against this limit too
+          // The extraction is mostly copying: more thinking only makes the user wait.
+          "output_config", Map.of("effort", "low"),
           // A long extraction sent in one block leaves the connection silent for over a minute, and it gets cut.
           "stream", true,
           "messages", List.of(

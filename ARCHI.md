@@ -89,7 +89,7 @@ client email. The front serves it at `/p/{token}`.
 ### PDF extraction
 
 `PdfExtractionService` sends the PDF and `resources/prompts/extraction-prompt.txt` to the Claude API
-(`claude-sonnet-4-6`). The front pre-fills the form; the quote is stored only when the user saves it.
+(`claude-sonnet-5-6`, low effort). The front pre-fills the form; the quote is stored only when the user saves it.
 
 ## Data model
 

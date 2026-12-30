@@ -178,6 +178,22 @@ class PdfExtractionServiceTest {
   }
 
   @Test
+  void asksSonnetAtLowEffortWithRoomForThinking() {
+    var server = new MockRestServiceServer[1];
+    var svc = serviceWith(server);
+    server[0].expect(requestTo("https://api.anthropic.com/v1/messages"))
+        .andExpect(jsonPath("$.model").value("claude-sonnet-5-6"))
+        .andExpect(jsonPath("$.output_config.effort").value("low"))
+        .andExpect(jsonPath("$.max_tokens").value(32000))
+        .andRespond(withSuccess((textDelta("{}") + stop("end_turn")).getBytes(StandardCharsets.UTF_8),
+            MediaType.TEXT_EVENT_STREAM));
+
+    svc.extractFromPdf(validPdf());
+
+    server[0].verify();
+  }
+
+  @Test
   void streamCutBeforeTheEndFails() {
     // Valid JSON on purpose: only the missing stop_reason shows that the answer is incomplete.
     var svc = serviceStreaming(textDelta("{\"title\":\"Bali\"}"));
@@ -221,6 +237,7 @@ class PdfExtractionServiceTest {
     String prompt = new ClassPathResource("prompts/extraction-prompt.txt").getContentAsString(StandardCharsets.UTF_8);
     assertTrue(prompt.contains("Cancellation terms are NOT a payment condition"));
     assertTrue(prompt.contains("only if every other payment has a percentage"));
-    assertTrue(prompt.contains("If there is no payment at all"));
+    assertTrue(prompt.contains("With neither, paymentConditions is an empty array"));
+    assertTrue(prompt.contains("one entry per stay, including hotels the PDF does not name"));
   }
 }

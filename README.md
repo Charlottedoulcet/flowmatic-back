@@ -35,7 +35,7 @@ The API is consumed by a React frontend ([flowmatic-front](https://github.com/Ch
 - 🔐 **JWT Authentication** — register, login, stateless token-based sessions
 - 👥 **Role-based access control** — ADMIN and EMPLOYEE roles with protected endpoints
 - 📝 **Quote CRUD** — create, list, update, delete and change status on travel quotes
-- 🤖 **PDF extraction** — upload a PDF and extract structured quote data via the Claude AI API (Sonnet 4.6)
+- 🤖 **PDF extraction** — upload a PDF and extract structured quote data via the Claude AI API (Sonnet 5.6)
 - 🔄 **Quote lifecycle** — status transitions with history (rules in [ARCHI.md](./ARCHI.md#quote-lifecycle))
 - 🔎 **Search, filters, pagination and stats** on quotes
 - 🔗 **Public share link** — read-only client view of a quote, revocable, with expiry
@@ -62,7 +62,7 @@ The API is consumed by a React frontend ([flowmatic-front](https://github.com/Ch
 | MapStruct 1.5          | Entity ↔ DTO mapping                   |
 | java-jwt 4.5           | JWT token creation and validation      |
 | Cloudinary             | Image upload and CDN                   |
-| Claude API (Anthropic) | AI-powered PDF extraction (Sonnet 4.6) |
+| Claude API (Anthropic) | AI-powered PDF extraction (Sonnet 5.6) |
 | springdoc-openapi      | OpenAPI spec and Swagger UI            |
 | Mockito + JUnit        | Unit testing                           |
 | spring-dotenv          | Environment variables from `.env`      |
