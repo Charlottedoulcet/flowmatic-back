@@ -37,7 +37,7 @@ public class PdfExtractionService {
   @Value("${ANTHROPIC_API_KEY}")
   private String apiKey;
 
-  private static final String MODEL = "claude-sonnet-4-6";
+  private static final String MODEL = "claude-sonnet-5-6";
   private static final String API_URL = "https://api.anthropic.com/v1/messages";
   private static final long MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024;
 
@@ -79,7 +79,11 @@ public class PdfExtractionService {
 
       Map<String, Object> requestBody = Map.of(
           "model", MODEL,
-          "max_tokens", 16000,
+          "max_tokens", 32000, // thinking counts against this limit too
+          // The extraction is mostly copying: more thinking only makes the user wait.
+          "output_config", Map.of("effort", "low"),
+          // A long extraction sent in one block leaves the connection silent for over a minute, and it gets cut.
+          "stream", true,
           "messages", List.of(
               Map.of("role", "user", "content", List.of(
                   Map.of(
@@ -90,21 +94,45 @@ public class PdfExtractionService {
                           "data", base64Pdf)),
                   Map.of("type", "text", "text", prompt)))));
 
-      String rawResponse = restClient.post()
+      byte[] events = restClient.post()
           .uri(API_URL)
           .header("x-api-key", apiKey)
           .header("anthropic-version", "2023-06-01")
           .header("Content-Type", "application/json")
           .body(requestBody)
           .retrieve()
-          .body(String.class);
+          .body(byte[].class);
 
-      return parseResponse(rawResponse);
+      return parseResponse(assembleStream(events));
 
     } catch (IOException | RestClientException e) {
       log.warn("PDF extraction call failed: {}", LogSafe.describe(e));
       throw new ExtractionFailedException(GENERIC_FAILURE, e);
     }
+  }
+
+  /** Rebuilds the non-streamed response shape from the server-sent events. */
+  private String assembleStream(byte[] events) throws IOException {
+    if (events == null) {
+      return null;
+    }
+    StringBuilder text = new StringBuilder();
+    String stopReason = null;
+    for (String line : new String(events, StandardCharsets.UTF_8).split("\r\n|\r|\n")) {
+      if (!line.startsWith("data:")) {
+        continue;
+      }
+      JsonNode delta = objectMapper.readTree(line.substring(5)).path("delta");
+      text.append(delta.path("text").asText(""));
+      stopReason = delta.path("stop_reason").asText(stopReason);
+    }
+    // No stop reason: the stream was cut or Anthropic sent an error event, so the text is incomplete.
+    if (stopReason == null) {
+      log.warn("Anthropic stream ended without a stop reason");
+      throw new ExtractionFailedException(GENERIC_FAILURE);
+    }
+    return objectMapper.writeValueAsString(
+        Map.of("stop_reason", stopReason, "content", List.of(Map.of("text", text.toString()))));
   }
 
   static boolean isPdf(byte[] bytes) {

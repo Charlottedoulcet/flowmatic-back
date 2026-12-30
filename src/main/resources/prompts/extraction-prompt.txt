@@ -33,7 +33,7 @@ Return a JSON object with exactly this structure:
     - totalPrice: number or null
     - currency: string
   "accommodations": array of objects, each with:
-    - name: string
+    - name: string or null
     - location: string
     - rating: string or null ("3*", "4*")
     - description: string or null (hotel description text FROM the PDF only)
@@ -54,5 +54,9 @@ RULES:
 - For "not included" items (included=false): extract them all as-is, they are usually short and general.
 - For supplements: these are optional extras ON TOP of the base price
 - pricePerPerson is the BASE trip price, NOT supplements
+- If the base price depends on the group size (e.g. "Base 20", "Base 25"), use the price of the smallest group (the highest one)
+- A single room supplement (single, chambre individuelle), when the PDF gives one, must always be listed in supplements
+- For accommodations: list one entry per stay, including hotels the PDF does not name (name null)
 - For accommodations: only use description text that actually appears in the PDF. Do NOT generate or summarize descriptions — if no description text exists, use null
-- For paymentConditions: extract payment terms (acompte, solde, etc.) from the PDF
+- For paymentConditions: list the amounts the client pays (acompte, solde, etc.). If the PDF names the balance ("solde") without a percentage, use 100 minus the other percentages, but only if every other payment has a percentage; otherwise use null
+- Cancellation terms are NOT a payment condition: never give them their own entry. Append them, shortened, to the description of the balance, or of the last payment if there is no balance (500 characters maximum). If there are cancellation terms but no payment at all, add one entry with a null percentage whose description is those terms. With neither, paymentConditions is an empty array

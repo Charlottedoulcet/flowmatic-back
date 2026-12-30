@@ -90,8 +90,7 @@ public class DemoDataInitializer implements ApplicationRunner {
     branding.setSecondaryColor("#E36414");
     branding.setTermsAndConditions("""
         Conditions de vente (agence fictive, données de démonstration).
-        Un acompte de 30 % confirme la réservation, le solde est dû 45 jours avant le départ.
-        Annulation : acompte retenu jusqu'à 60 jours avant le départ, 100 % à moins de 30 jours.
+        Les conditions de paiement et d'annulation sont celles indiquées dans chaque proposition.
         Passeport valable 6 mois après la date de retour. Assurance voyage fortement recommandée.""");
     agencies.updateAgency(branding, EMAIL);
   }
