@@ -256,4 +256,25 @@ class RateLimitFilterTest {
     assertThat(res.getStatus()).isEqualTo(429);
     assertThat(res.getHeader("Retry-After")).isEqualTo("60");
   }
+
+  // Spring routes on the decoded path, so the limiter must too: "%6C" is just "l".
+  @Test
+  void percentEncodedPaths_areLimitedLikeThePlainOnes() throws Exception {
+    record Case(RateLimitFilter filter, String method, String plain, String encoded) { }
+    for (Case c : new Case[] {
+        new Case(RateLimitFilter.forRegistration(limiter(1, 60_000)), "POST",
+            "/api/auth/register", "/api/auth/regist%65r"),
+        new Case(RateLimitFilter.forLogin(limiter(1, 60_000), unlimited()), "POST",
+            "/api/auth/login", "/api/auth/%6Cogin"),
+        new Case(RateLimitFilter.forExtraction(limiter(1, 3_600_000)), "POST",
+            "/api/quotes/extract", "/api/quotes/extr%61ct"),
+        new Case(RateLimitFilter.forPublicQuote(limiter(1, 60_000), 60), "GET",
+            "/api/public/quotes/abc", "/api/public/quot%65s/abc") }) {
+      MockHttpServletRequest first = new MockHttpServletRequest(c.method(), c.plain());
+      MockHttpServletRequest second = new MockHttpServletRequest(c.method(), c.encoded());
+
+      assertThat(run(c.filter(), first).getStatus()).isEqualTo(200);
+      assertThat(run(c.filter(), second).getStatus()).as(c.encoded()).isEqualTo(429);
+    }
+  }
 }

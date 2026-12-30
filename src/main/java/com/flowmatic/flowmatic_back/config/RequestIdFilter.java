@@ -1,6 +1,7 @@
 package com.flowmatic.flowmatic_back.config;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -11,6 +12,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UriUtils;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -46,9 +48,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
     } finally {
       String path = request.getRequestURI();
       // The share token is a bearer secret: it must never reach the logs.
-      if (path.startsWith(SHARE_PREFIX)) {
-        path = SHARE_PREFIX + "{redacted}";
-      }
+      path = redact(path);
       // ponytail: probes hit every few seconds, skipped to keep logs readable; remove the check to log them
       if (!path.startsWith("/actuator/health")) {
         log.info("{} {} -> {} in {} ms", request.getMethod(), path, response.getStatus(),
@@ -56,5 +56,16 @@ public class RequestIdFilter extends OncePerRequestFilter {
       }
       MDC.remove(MDC_KEY);
     }
+  }
+
+  // Compares a normalized path (decoded, no ";params", single slashes), so a disguised share URL is redacted too.
+  private static String redact(String path) {
+    String normalized;
+    try {
+      normalized = UriUtils.decode(path.replaceAll(";[^/]*", ""), StandardCharsets.UTF_8).replaceAll("/{2,}", "/");
+    } catch (IllegalArgumentException e) {
+      return "{unreadable path}"; // broken %-escape: cannot tell what it hides
+    }
+    return normalized.startsWith(SHARE_PREFIX) ? SHARE_PREFIX + "{redacted}" : path;
   }
 }

@@ -13,6 +13,10 @@ import java.util.function.Function;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -26,32 +30,34 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** Answers 429 when a request to one given endpoint (POST on a path, or GET under a prefix) exceeds its {@link RateLimiter}. */
+/**
+ * Answers 429 when a request to one given endpoint exceeds its {@link RateLimiter}. Endpoints are matched with
+ * Spring's path patterns (decoded segments), like routing: a percent-encoded URL cannot slip past a limit.
+ */
 public class RateLimitFilter extends OncePerRequestFilter {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
   private static final AtomicInteger INSTANCES = new AtomicInteger();
 
+  private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
+  /** Also used by the login filter, so the URL that checks a password is exactly the URL that is limited. */
+  static final RequestMatcher LOGIN = PATHS.matcher(HttpMethod.POST, "/api/auth/login");
+
   /** One limiter plus how to derive its key from a request. */
   private record Rule(RateLimiter limiter, Function<HttpServletRequest, String> keyFn) { }
 
-  private final String method;
-  private final String path;
-  private final boolean pathIsPrefix;
+  private final RequestMatcher endpoint;
   private final Long retryAfterSeconds; // null: no Retry-After header
   private final boolean keyNeedsBody;
   private final List<Rule> rules;
   private final String alreadyFiltered = RateLimitFilter.class.getName() + "." + INSTANCES.incrementAndGet();
 
-  private RateLimitFilter(String path, boolean keyNeedsBody, Rule... rules) {
-    this("POST", path, false, null, keyNeedsBody, rules);
+  private RateLimitFilter(RequestMatcher endpoint, boolean keyNeedsBody, Rule... rules) {
+    this(endpoint, null, keyNeedsBody, rules);
   }
 
-  private RateLimitFilter(String method, String path, boolean pathIsPrefix, Long retryAfterSeconds,
-      boolean keyNeedsBody, Rule... rules) {
-    this.method = method;
-    this.path = path;
-    this.pathIsPrefix = pathIsPrefix;
+  private RateLimitFilter(RequestMatcher endpoint, Long retryAfterSeconds, boolean keyNeedsBody, Rule... rules) {
+    this.endpoint = endpoint;
     this.retryAfterSeconds = retryAfterSeconds;
     this.keyNeedsBody = keyNeedsBody;
     this.rules = List.of(rules);
@@ -64,7 +70,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
   }
 
   public static RateLimitFilter forRegistration(RateLimiter limiter) {
-    return new RateLimitFilter("/api/auth/register", false, new Rule(limiter, RateLimitFilter::clientIp));
+    return new RateLimitFilter(PATHS.matcher(HttpMethod.POST, "/api/auth/register"), false, new Rule(limiter, RateLimitFilter::clientIp));
   }
 
   /**
@@ -76,14 +82,29 @@ public class RateLimitFilter extends OncePerRequestFilter {
    * follows the same allow-untracked-at-capacity rule.
    */
   public static RateLimitFilter forLogin(RateLimiter perIpAndEmail, RateLimiter perIp) {
-    return new RateLimitFilter("/api/auth/login", true,
+    return new RateLimitFilter(LOGIN, true,
         new Rule(perIpAndEmail, req -> clientIp(req) + "|" + sha256(emailOf(req).toLowerCase(Locale.ROOT))),
         new Rule(perIp, RateLimitFilter::clientIp));
   }
 
   /** Must run after authentication: key = authenticated user (the endpoint calls a paid API). */
   public static RateLimitFilter forExtraction(RateLimiter limiter) {
-    return new RateLimitFilter("/api/quotes/extract", false, new Rule(limiter, req -> {
+    return perUser(PATHS.matcher(HttpMethod.POST, "/api/quotes/extract"), limiter);
+  }
+
+  /** Per user, after authentication. HEAD too: Spring MVC runs the GET handler (and the upstream call) for it. */
+  public static RateLimitFilter forImageSearch(RateLimiter limiter) {
+    return perUser(new OrRequestMatcher(PATHS.matcher(HttpMethod.GET, "/api/images/search"),
+        PATHS.matcher(HttpMethod.HEAD, "/api/images/search")), limiter);
+  }
+
+  /** Per user, after authentication (paid storage). */
+  public static RateLimitFilter forImageUpload(RateLimiter limiter) {
+    return perUser(PATHS.matcher(HttpMethod.POST, "/api/uploads/image"), limiter);
+  }
+
+  private static RateLimitFilter perUser(RequestMatcher endpoint, RateLimiter limiter) {
+    return new RateLimitFilter(endpoint, false, new Rule(limiter, req -> {
       Authentication auth = SecurityContextHolder.getContext().getAuthentication();
       if (auth == null) {
         return clientIp(req);
@@ -95,7 +116,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
   /** Public share links, per IP: slows down token guessing. Window length is advertised in Retry-After. */
   public static RateLimitFilter forPublicQuote(RateLimiter limiter, long retryAfterSeconds) {
-    return new RateLimitFilter("GET", "/api/public/quotes/", true, retryAfterSeconds, false,
+    return new RateLimitFilter(PATHS.matcher(HttpMethod.GET, "/api/public/quotes/**"), retryAfterSeconds, false,
         new Rule(limiter, RateLimitFilter::clientIp));
   }
 
@@ -126,8 +147,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
   @Override
   protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    String uri = request.getRequestURI();
-    if (!method.equals(request.getMethod()) || !(pathIsPrefix ? uri.startsWith(path) : path.equals(uri))) {
+    if (!endpoint.matches(request)) {
       chain.doFilter(request, response);
       return;
     }
