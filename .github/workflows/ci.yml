@@ -29,6 +29,8 @@ jobs:
           --health-retries 10
     # Fake, non-secret values: they only let the Spring context start.
     env:
+      # Without it the real-PostgreSQL concurrency tests are skipped.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/flowmatic
       DB_USERNAME: test
       DB_PASSWORD: test
       JWT_SECRET: ci-only-fake-jwt-secret-0123456789abcdef0123456789

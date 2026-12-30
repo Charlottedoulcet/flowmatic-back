@@ -202,7 +202,7 @@ class QuoteServiceImplTest {
     void deleteQuote_deletableStatus_isAllowed(QuoteStatus status) {
         Quote quote = buildQuote();
         quote.setStatus(status);
-        stubFindForDelete(quote);
+        stubFind(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -214,7 +214,7 @@ class QuoteServiceImplTest {
     void deleteQuote_signedOrPaid_throwsBadRequest(QuoteStatus status) {
         Quote quote = buildQuote();
         quote.setStatus(status);
-        stubFindForDelete(quote);
+        stubFind(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class)
@@ -253,7 +253,7 @@ class QuoteServiceImplTest {
         Quote quote = buildQuote();
         quote.setStatus(QuoteStatus.CANCELLED);
         quote.setSignedAt(LocalDateTime.of(2026, 1, 1, 10, 0));
-        stubFindForDelete(quote);
+        stubFind(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class)
@@ -315,7 +315,7 @@ class QuoteServiceImplTest {
     @Test
     void deleteQuote_deletesItsHistory() {
         Quote quote = buildQuote();
-        stubFindForDelete(quote);
+        stubFind(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -326,7 +326,7 @@ class QuoteServiceImplTest {
     @Test
     void deleteQuote_deletesItsShareLinks_beforeTheQuote() {
         Quote quote = buildQuote();
-        stubFindForDelete(quote);
+        stubFind(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -338,7 +338,7 @@ class QuoteServiceImplTest {
     @Test
     void deleteQuote_locksTheQuoteRow_beforeDeletingDependentRows() {
         Quote quote = buildQuote();
-        stubFindForDelete(quote);
+        stubFind(quote);
 
         quoteService.deleteQuote(1L, "employe@test.com");
 
@@ -354,7 +354,7 @@ class QuoteServiceImplTest {
     void deleteQuote_signed_keepsShareLinks() {
         Quote quote = buildQuote();
         quote.setStatus(QuoteStatus.SIGNED);
-        stubFindForDelete(quote);
+        stubFind(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class);
@@ -366,7 +366,7 @@ class QuoteServiceImplTest {
     void deleteQuote_signed_keepsHistory() {
         Quote quote = buildQuote();
         quote.setStatus(QuoteStatus.SIGNED);
-        stubFindForDelete(quote);
+        stubFind(quote);
 
         assertThatThrownBy(() -> quoteService.deleteQuote(1L, "employe@test.com"))
                 .isInstanceOf(BadRequestException.class);
@@ -377,7 +377,7 @@ class QuoteServiceImplTest {
     @Test
     void getHistory_mapsEntriesAndExposesOnlyIdAndNames() {
         Quote quote = buildQuote();
-        stubFind(quote);
+        stubFindReadOnly(quote);
         QuoteStatusHistory created = history(null, QuoteStatus.PENDING, user, LocalDateTime.of(2026, 1, 1, 9, 0));
         QuoteStatusHistory sent = history(QuoteStatus.PENDING, QuoteStatus.SENT, null, LocalDateTime.of(2026, 1, 2, 9, 0));
         when(historyRepository.findByQuoteIdOrderByChangedAtAscIdAsc(1L)).thenReturn(List.of(created, sent));
@@ -397,7 +397,7 @@ class QuoteServiceImplTest {
 
     @Test
     void getHistory_quoteWithoutHistory_returnsEmptyList() {
-        stubFind(buildQuote());
+        stubFindReadOnly(buildQuote());
         when(historyRepository.findByQuoteIdOrderByChangedAtAscIdAsc(1L)).thenReturn(List.of());
 
         assertThat(quoteService.getHistory(1L, "employe@test.com")).isEmpty();
@@ -428,13 +428,13 @@ class QuoteServiceImplTest {
         return h;
     }
 
-    private void stubFind(Quote quote) {
+    private void stubFindReadOnly(Quote quote) {
         when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
         when(quoteRepository.findByIdAndAgencyId(1L, 1L)).thenReturn(Optional.of(quote));
     }
 
-    // deleteQuote loads the quote with the row lock (see the dedicated test), never with the plain finder.
-    private void stubFindForDelete(Quote quote) {
+    // Every write path (update, status, delete) loads the quote with the row lock.
+    private void stubFind(Quote quote) {
         when(userRepository.findByEmailIgnoreCase("employe@test.com")).thenReturn(Optional.of(user));
         when(quoteRepository.findByIdAndAgencyIdForUpdate(1L, 1L)).thenReturn(Optional.of(quote));
     }
