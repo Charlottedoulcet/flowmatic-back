@@ -137,4 +137,3 @@ class UserUpdateConcurrencyTest {
     return users.save(user);
   }
 }
-
