@@ -129,6 +129,19 @@ Tables are created on startup by Hibernate (`ddl-auto=update`). API at `http://l
 
 ---
 
+## 🎭 Demo data
+
+Start the backend with `app.demo.enabled=true` to create a fictional agency with 12 quotes in every status:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--app.demo.enabled=true
+```
+
+Log in with `camille.demo@example.com` / `demo1234`. It is created once and existing data is left untouched.
+Cover photos come from Unsplash. The password is public: **local use only**, never enable this on a deployed instance.
+
+---
+
 ## 📚 API
 
 Endpoints, authentication, quote lifecycle and data model: [ARCHI.md](./ARCHI.md).
